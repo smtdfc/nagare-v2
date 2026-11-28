@@ -10,6 +10,6 @@ type ModelProvider struct {
 	ID         string
 	Name       string
 	BaseURL    string
-	ApiKey     string
+	APIKey     string
 	Compatible ModelProviderCompatible
 }
