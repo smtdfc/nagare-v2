@@ -5,11 +5,17 @@ import (
 	"errors"
 	"io"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/smtdfc/nagare/core/configuration"
 	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/modelprovider"
+	"github.com/smtdfc/nagare/core/transport/http/controllers"
+	"github.com/smtdfc/nagare/core/transport/http/mappers"
+	"github.com/smtdfc/nagare/core/transport/http/services"
+	"github.com/smtdfc/nagare/pkgs/dtos/rest"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,7 +26,7 @@ func TestNewServer(t *testing.T) {
 	log := logger.NewLogger()
 
 	app := ProvideFiberApp(config)
-	server := NewServer(app, config, log)
+	server := NewServer(app, config, log, nil)
 
 	require.NotNil(t, server)
 	assert.Same(t, app, server.app)
@@ -29,12 +35,43 @@ func TestNewServer(t *testing.T) {
 }
 
 func TestNewServer_NilDependencies(t *testing.T) {
-	server := NewServer(nil, nil, nil)
+	server := NewServer(nil, nil, nil, nil)
 
 	require.NotNil(t, server)
 	assert.Nil(t, server.app)
 	assert.Nil(t, server.config)
 	assert.Nil(t, server.logger)
+}
+
+func TestProvideFiberApp_UsesConfiguredAllowedOrigins(t *testing.T) {
+	config := &configuration.Configuration{
+		AllowOrigins: []string{"https://client.example"},
+	}
+	app := ProvideFiberApp(config)
+	app.Get("/", func(ctx fiber.Ctx) error { return ctx.SendStatus(fiber.StatusNoContent) })
+	request := httptest.NewRequest("GET", "/", nil)
+	request.Header.Set("Origin", "https://client.example")
+
+	response, err := app.Test(request)
+
+	require.NoError(t, err)
+	assert.Equal(t, "https://client.example", response.Header.Get("Access-Control-Allow-Origin"))
+}
+
+func TestInvalidModelProviderBody_ReturnsBadRequest(t *testing.T) {
+	controller := controllers.NewModelProviderController(services.NewModelProviderService(
+		mappers.NewModelProviderMapper(),
+		modelprovider.NewModelProviderManager(nil, nil),
+	))
+	app := ProvideFiberApp(&configuration.Configuration{AllowOrigins: []string{"*"}})
+	app.Post(rest.AddModelProviderEndpoint, controller.Add)
+	request := httptest.NewRequest("POST", rest.AddModelProviderEndpoint, strings.NewReader(`{"model_provider":`))
+	request.Header.Set("Content-Type", "application/json")
+
+	response, err := app.Test(request)
+
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusBadRequest, response.StatusCode)
 }
 
 func TestHandleError(t *testing.T) {
