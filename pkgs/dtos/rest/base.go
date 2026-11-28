@@ -1,18 +1,20 @@
 package rest
 
 type ApiResponse[T any] struct {
-	IsSuccess bool             `json:"is_success"`
-	Data      T                `json:"data"`
-	Error     ApiResponseError `json:"error"`
+	IsSuccess bool              `json:"is_success"`
+	Data      T                 `json:"data"`
+	Error     *ApiResponseError `json:"error"`
 }
 
 type ApiResponseError struct {
 	Message string `json:"message"`
 }
 
-type ApiMethod string
+type Method string
 
 const (
-	GET  ApiMethod = "get"
-	POST ApiMethod = "post"
+	GET    Method = "GET"
+	POST   Method = "POST"
+	PUT    Method = "PUT"
+	DELETE Method = "DELETE"
 )

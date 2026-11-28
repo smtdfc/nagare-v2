@@ -3,7 +3,7 @@ package rest
 type ModelProviderCompatible string
 
 const (
-	OpenAI ModelProviderCompatible = "openai"
+	ModelProviderCompatibleOpenAI ModelProviderCompatible = "openai"
 )
 
 type ModelProvider struct {
@@ -13,16 +13,21 @@ type ModelProvider struct {
 	Compatible ModelProviderCompatible `json:"compatible"`
 }
 
-// Add model provider
-var AddModelProviderEndpoint = "/api/v1/model-provider"
-var AddModelProviderMethod = POST
-
-type AddModelProviderRequest struct {
-	ID         string                  `json:"id"`
+type ModelProviderCreate struct {
 	Name       string                  `json:"name"`
 	BaseURL    string                  `json:"base_url"`
 	Compatible ModelProviderCompatible `json:"compatible"`
-	ApiKey     string                  `json:"api_key"`
+	APIKey     string                  `json:"api_key"`
+}
+
+// Add model provider
+const (
+	AddModelProviderEndpoint = "/api/v1/model-providers"
+	AddModelProviderMethod   = POST
+)
+
+type AddModelProviderRequest struct {
+	ModelProvider ModelProviderCreate `json:"model_provider"`
 }
 
 type AddModelProviderResponse struct {
