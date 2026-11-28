@@ -38,7 +38,7 @@ func TestModelProviderRepository_Create(t *testing.T) {
 	entity := &domains.ModelProvider{
 		Name:       "OpenAI",
 		BaseURL:    "https://api.openai.com/v1",
-		ApiKey:     "secret",
+		APIKey:     "secret",
 		Compatible: domains.OpenAI,
 	}
 
@@ -51,7 +51,7 @@ func TestModelProviderRepository_Create(t *testing.T) {
 	assert.Equal(t, entity.ID, stored.ID)
 	assert.Equal(t, entity.Name, stored.Name)
 	assert.Equal(t, entity.BaseURL, stored.BaseURL)
-	assert.Equal(t, entity.ApiKey, stored.ApiKey)
+	assert.Equal(t, entity.APIKey, stored.ApiKey)
 	assert.Equal(t, models.OpenAI, stored.Compatible)
 	assert.NotZero(t, stored.CreatedAt)
 	assert.NotZero(t, stored.UpdatedAt)
@@ -63,7 +63,7 @@ func TestModelProviderRepository_MapToModel(t *testing.T) {
 		ID:         "provider-1",
 		Name:       "OpenAI",
 		BaseURL:    "https://api.openai.com/v1",
-		ApiKey:     "secret",
+		APIKey:     "secret",
 		Compatible: domains.OpenAI,
 	}
 
@@ -72,6 +72,6 @@ func TestModelProviderRepository_MapToModel(t *testing.T) {
 	assert.Equal(t, entity.ID, mapped.ID)
 	assert.Equal(t, entity.Name, mapped.Name)
 	assert.Equal(t, entity.BaseURL, mapped.BaseURL)
-	assert.Equal(t, entity.ApiKey, mapped.ApiKey)
+	assert.Equal(t, entity.APIKey, mapped.ApiKey)
 	assert.Equal(t, models.OpenAI, mapped.Compatible)
 }

@@ -24,7 +24,7 @@ func (m *ModelProviderRepository) mapToModel(entity *domains.ModelProvider) *mod
 		ID:         entity.ID,
 		Name:       entity.Name,
 		BaseURL:    entity.BaseURL,
-		ApiKey:     entity.ApiKey,
+		ApiKey:     entity.APIKey,
 		Compatible: comp,
 	}
 }
