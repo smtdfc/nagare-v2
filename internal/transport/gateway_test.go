@@ -17,6 +17,7 @@ func TestNewGateway(t *testing.T) {
 		httptransport.ProvideFiberApp(config),
 		config,
 		log,
+		nil,
 	)
 
 	gateway := NewGateway(server)
