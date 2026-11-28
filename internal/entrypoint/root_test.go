@@ -34,6 +34,7 @@ func newTestEntrypoint(t *testing.T) *Entrypoint {
 		httptransport.ProvideFiberApp(config),
 		config,
 		log,
+		nil,
 	)
 	gateway := transport.NewGateway(server)
 	entry := Run(initializer, db, log, gateway)
