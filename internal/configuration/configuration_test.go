@@ -49,6 +49,27 @@ func TestLoad_FallsBackToDefault(t *testing.T) {
 	assert.NotEmpty(t, config.DataDir)
 }
 
+func TestGetEnvList(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+		def  []string
+		want []string
+	}{
+		{name: "trim comma-separated values", raw: " https://a.example, https://b.example ", def: []string{"*"}, want: []string{"https://a.example", "https://b.example"}},
+		{name: "skip empty entries", raw: "a,, b, ", def: nil, want: []string{"a", "b"}},
+		{name: "empty uses default", raw: "  ", def: []string{"*"}, want: []string{"*"}},
+		{name: "only separators uses default", raw: ", ,", def: []string{"fallback"}, want: []string{"fallback"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("NAGARE_TEST_LIST", tt.raw)
+			assert.Equal(t, tt.want, GetEnvList("NAGARE_TEST_LIST", tt.def))
+		})
+	}
+}
+
 func TestLoad_UsesHTTPConfiguration(t *testing.T) {
 	t.Setenv("NAGARE_DATA_DIR", "/tmp/nagare")
 	t.Setenv("NAGARE_PORT", "8080")

@@ -13,18 +13,30 @@ func GetEnvOrDefault(key, defaultValue string) string {
 	return value
 }
 
+func GetEnvList(key string, def []string) []string {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return def
+	}
+	var out []string
+	for _, s := range strings.Split(raw, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	if len(out) == 0 {
+		return def
+	}
+	return out
+}
+
 // @Injectable
 func Load() *Configuration {
-	allowOrigins := DefaultConfiguration.AllowOrigins
-	if o := strings.Split(GetEnvOrDefault("NAGARE_ALLOW_ORIGINS", ""), ","); len(o) > 0 {
-		allowOrigins = o
-	}
-
 	config := &Configuration{
 		DataDir:      GetEnvOrDefault("NAGARE_DATA_DIR", DefaultConfiguration.DataDir),
 		Port:         GetEnvOrDefault("NAGARE_PORT", DefaultConfiguration.Port),
 		Host:         GetEnvOrDefault("NAGARE_HOST", DefaultConfiguration.Host),
-		AllowOrigins: allowOrigins,
+		AllowOrigins: GetEnvList("NAGARE_ALLOW_ORIGINS", DefaultConfiguration.AllowOrigins),
 	}
 
 	return config
