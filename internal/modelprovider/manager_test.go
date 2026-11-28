@@ -1,25 +1,65 @@
 package modelprovider
 
 import (
+	"context"
+	"path/filepath"
 	"testing"
 
+	"github.com/smtdfc/nagare/core/datastore/database"
+	"github.com/smtdfc/nagare/core/datastore/database/repositories"
+	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	"github.com/smtdfc/nagare/core/domains"
+	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
 )
 
-func TestNewModelProviderManager(t *testing.T) {
-	log := logger.NewLogger()
+func newTestManager(t *testing.T) (*Manager, *bun.DB) {
+	t.Helper()
 
-	manager := NewModelProviderManager(log)
+	db, err := database.InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "main.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
 
-	require.NotNil(t, manager)
-	assert.Same(t, log, manager.logger)
+	repo := repositories.NewModelProviderRepository(db)
+	return NewModelProviderManager(logger.NewLogger(), repo), db
 }
 
-func TestNewModelProviderManager_NilLogger(t *testing.T) {
-	manager := NewModelProviderManager(nil)
+func TestNewModelProviderManager(t *testing.T) {
+	manager, _ := newTestManager(t)
 
 	require.NotNil(t, manager)
-	assert.Nil(t, manager.logger)
+	assert.NotNil(t, manager.logger)
+	assert.NotNil(t, manager.modelProviderRepo)
+}
+
+func TestManager_AddProvider(t *testing.T) {
+	manager, _ := newTestManager(t)
+	provider := &domains.ModelProvider{
+		Name:       "OpenAI",
+		BaseURL:    "https://api.openai.com/v1",
+		APIKey:     "secret",
+		Compatible: domains.OpenAI,
+	}
+
+	got, err := manager.AddProvider(context.Background(), provider)
+
+	require.NoError(t, err)
+	assert.Same(t, provider, got)
+	assert.NotEmpty(t, provider.ID)
+	assert.Equal(t, provider.Name, got.Name)
+}
+
+func TestManager_AddProvider_RepositoryError(t *testing.T) {
+	manager, db := newTestManager(t)
+	require.NoError(t, db.Close())
+
+	got, err := manager.AddProvider(context.Background(), &domains.ModelProvider{Name: "OpenAI"})
+
+	assert.Nil(t, got)
+	assert.Equal(t, apperrors.ErrAddModelProviderFailed, err)
 }
