@@ -1,0 +1,94 @@
+package services
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+
+	"github.com/smtdfc/nagare/core/conversation"
+	"github.com/smtdfc/nagare/core/datastore/database"
+	"github.com/smtdfc/nagare/core/datastore/database/repositories"
+	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/transport/http/mappers"
+	"github.com/smtdfc/nagare/pkgs/dtos/rest"
+	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
+)
+
+func newTestSessionService(t *testing.T) (*SessionService, *bun.DB) {
+	t.Helper()
+	db, err := database.InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "main.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	repo := repositories.NewSessionRepository(db)
+	manager := conversation.NewSessionManager(logger.NewLogger(), repo)
+	return NewSessionService(mappers.NewSessionMapper(), manager), db
+}
+
+func TestNewSessionService(t *testing.T) {
+	mapper := mappers.NewSessionMapper()
+	manager := conversation.NewSessionManager(logger.NewLogger(), nil)
+	service := NewSessionService(mapper, manager)
+
+	require.NotNil(t, service)
+	assert.Same(t, mapper, service.sessionMapper)
+	assert.Same(t, manager, service.sessionMgr)
+}
+
+func TestSessionService_CreateGetListUpdateDelete(t *testing.T) {
+	service, _ := newTestSessionService(t)
+	ctx := context.Background()
+
+	created, err := service.CreateSession(ctx, &rest.CreateSessionRequest{
+		Session: rest.SessionCreate{Title: "Chat"},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, created.Session)
+	assert.NotEmpty(t, created.Session.ID)
+
+	got, err := service.GetSession(ctx, &rest.GetSessionRequest{ID: created.Session.ID})
+	require.NoError(t, err)
+	assert.Equal(t, created.Session.ID, got.Session.ID)
+
+	listed, err := service.ListSessions(ctx)
+	require.NoError(t, err)
+	require.Len(t, listed.Sessions, 1)
+
+	updated, err := service.UpdateSession(ctx, &rest.UpdateSessionRequest{
+		ID:      created.Session.ID,
+		Session: rest.SessionUpdate{Title: "Renamed"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "Renamed", updated.Session.Title)
+
+	deleted, err := service.DeleteSession(ctx, &rest.DeleteSessionRequest{ID: created.Session.ID})
+	require.NoError(t, err)
+	assert.Equal(t, created.Session.ID, deleted.Session.ID)
+}
+
+func TestSessionService_BadRequests(t *testing.T) {
+	service, _ := newTestSessionService(t)
+	ctx := context.Background()
+
+	got, err := service.CreateSession(ctx, nil)
+	assert.Nil(t, got)
+	assert.Equal(t, apperrors.ErrBadRequest, err)
+
+	gotGet, err := service.GetSession(ctx, &rest.GetSessionRequest{})
+	assert.Nil(t, gotGet)
+	assert.Equal(t, apperrors.ErrBadRequest, err)
+
+	gotUpdate, err := service.UpdateSession(ctx, &rest.UpdateSessionRequest{})
+	assert.Nil(t, gotUpdate)
+	assert.Equal(t, apperrors.ErrBadRequest, err)
+
+	gotDelete, err := service.DeleteSession(ctx, &rest.DeleteSessionRequest{})
+	assert.Nil(t, gotDelete)
+	assert.Equal(t, apperrors.ErrBadRequest, err)
+}
