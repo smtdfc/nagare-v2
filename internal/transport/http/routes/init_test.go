@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/smtdfc/nagare/core/conversation"
 	"github.com/smtdfc/nagare/core/datastore/database"
 	"github.com/smtdfc/nagare/core/datastore/database/repositories"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
@@ -32,9 +33,13 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	manager := modelprovider.NewModelProviderManager(logger.NewLogger(), repo)
 	service := services.NewModelProviderService(mappers.NewModelProviderMapper(), manager)
 	controller := controllers.NewModelProviderController(service)
+	sessionRepo := repositories.NewSessionRepository(db)
+	sessionMgr := conversation.NewSessionManager(logger.NewLogger(), sessionRepo)
+	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr)
+	sessionController := controllers.NewSessionController(sessionService)
 	app := fiber.New()
 
-	initializer := NewRouterInitializer(app, controller)
+	initializer := NewRouterInitializer(app, controller, sessionController)
 	require.NotNil(t, initializer)
 
 	body := `{"model_provider":{"name":"OpenAI","base_url":"https://api.openai.com/v1","compatible":"openai","api_key":"secret"}}`

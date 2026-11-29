@@ -11,11 +11,21 @@ type RouteInitializer struct {
 }
 
 // @Injectable
-func NewRouterInitializer(app *fiber.App, modelProviderController *controllers.ModelProviderController) *RouteInitializer {
+func NewRouterInitializer(
+	app *fiber.App,
+	modelProviderController *controllers.ModelProviderController,
+	sessionController *controllers.SessionController,
+) *RouteInitializer {
 	utils.RegisterRoute(app, rest.AddModelProviderMethod, rest.AddModelProviderEndpoint, modelProviderController.Add)
 	utils.RegisterRoute(app, rest.ListModelProvidersMethod, rest.ListModelProvidersEndpoint, modelProviderController.List)
 	utils.RegisterRoute(app, rest.GetModelProviderMethod, rest.GetModelProviderEndpoint, modelProviderController.Get)
 	utils.RegisterRoute(app, rest.UpdateModelProviderMethod, rest.UpdateModelProviderEndpoint, modelProviderController.Update)
 	utils.RegisterRoute(app, rest.DeleteModelProviderMethod, rest.DeleteModelProviderEndpoint, modelProviderController.Delete)
+
+	utils.RegisterRoute(app, rest.CreateSessionMethod, rest.CreateSessionEndpoint, sessionController.Create)
+	utils.RegisterRoute(app, rest.ListSessionsMethod, rest.ListSessionsEndpoint, sessionController.List)
+	utils.RegisterRoute(app, rest.GetSessionMethod, rest.GetSessionEndpoint, sessionController.Get)
+	utils.RegisterRoute(app, rest.UpdateSessionMethod, rest.UpdateSessionEndpoint, sessionController.Update)
+	utils.RegisterRoute(app, rest.DeleteSessionMethod, rest.DeleteSessionEndpoint, sessionController.Delete)
 	return &RouteInitializer{}
 }
