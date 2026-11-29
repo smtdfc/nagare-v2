@@ -13,10 +13,12 @@ func (m *SessionMapper) ToDto(entity *domains.Session) *rest.Session {
 	}
 
 	return &rest.Session{
-		ID:       entity.ID,
-		Title:    entity.Title,
-		Type:     rest.SessionType(entity.Type),
-		PluginID: entity.PluginID,
+		ID:                entity.ID,
+		Title:             entity.Title,
+		Type:              rest.SessionType(entity.Type),
+		PluginID:          entity.PluginID,
+		CurrentModel:      entity.CurrentModel,
+		CurrentProviderID: entity.CurrentProviderID,
 	}
 }
 
@@ -37,7 +39,11 @@ func (m *SessionMapper) ToDomainFromCreateDto(dto *rest.SessionCreate) *domains.
 		return nil
 	}
 
-	return &domains.Session{Title: dto.Title}
+	return &domains.Session{
+		Title:             dto.Title,
+		CurrentModel:      dto.CurrentModel,
+		CurrentProviderID: dto.CurrentProviderID,
+	}
 }
 
 func (m *SessionMapper) ToDomainFromUpdateDto(dto *rest.SessionUpdate) *domains.Session {
@@ -45,7 +51,11 @@ func (m *SessionMapper) ToDomainFromUpdateDto(dto *rest.SessionUpdate) *domains.
 		return nil
 	}
 
-	return &domains.Session{Title: dto.Title}
+	return &domains.Session{
+		Title:             dto.Title,
+		CurrentModel:      dto.CurrentModel,
+		CurrentProviderID: dto.CurrentProviderID,
+	}
 }
 
 // @Injectable

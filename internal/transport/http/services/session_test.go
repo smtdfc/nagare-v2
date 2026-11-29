@@ -46,11 +46,13 @@ func TestSessionService_CreateGetListUpdateDelete(t *testing.T) {
 	ctx := context.Background()
 
 	created, err := service.CreateSession(ctx, &rest.CreateSessionRequest{
-		Session: rest.SessionCreate{Title: "Chat"},
+		Session: rest.SessionCreate{Title: "Chat", CurrentModel: "gpt-4", CurrentProviderID: "provider-1"},
 	})
 	require.NoError(t, err)
 	require.NotNil(t, created.Session)
 	assert.NotEmpty(t, created.Session.ID)
+	assert.Equal(t, "gpt-4", created.Session.CurrentModel)
+	assert.Equal(t, "provider-1", created.Session.CurrentProviderID)
 
 	got, err := service.GetSession(ctx, &rest.GetSessionRequest{ID: created.Session.ID})
 	require.NoError(t, err)
@@ -62,14 +64,20 @@ func TestSessionService_CreateGetListUpdateDelete(t *testing.T) {
 
 	updated, err := service.UpdateSession(ctx, &rest.UpdateSessionRequest{
 		ID:      created.Session.ID,
-		Session: rest.SessionUpdate{Title: "Renamed"},
+		Session: rest.SessionUpdate{Title: "Renamed", CurrentModel: "gpt-4o", CurrentProviderID: "provider-2"},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "Renamed", updated.Session.Title)
+	assert.Equal(t, "gpt-4o", updated.Session.CurrentModel)
+	assert.Equal(t, "provider-2", updated.Session.CurrentProviderID)
 
 	deleted, err := service.DeleteSession(ctx, &rest.DeleteSessionRequest{ID: created.Session.ID})
 	require.NoError(t, err)
-	assert.Equal(t, created.Session.ID, deleted.Session.ID)
+	require.NotNil(t, deleted)
+	assert.Equal(t, &rest.DeleteSessionResponse{}, deleted)
+
+	_, err = service.GetSession(ctx, &rest.GetSessionRequest{ID: created.Session.ID})
+	assert.Equal(t, apperrors.ErrSessionNotFound, err)
 }
 
 func TestSessionService_BadRequests(t *testing.T) {

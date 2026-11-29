@@ -61,4 +61,32 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	require.NoError(t, json.NewDecoder(getResponse.Body).Decode(&payload))
 	require.Len(t, payload.Data.ModelProviders, 1)
 	assert.Equal(t, "OpenAI", payload.Data.ModelProviders[0]["name"])
+
+	createSessionBody := `{"session":{"title":"Chat","current_model":"gpt-4","current_provider_id":"provider-1"}}`
+	createSessionRequest := httptest.NewRequest(string(rest.CreateSessionMethod), rest.CreateSessionEndpoint, strings.NewReader(createSessionBody))
+	createSessionRequest.Header.Set("Content-Type", "application/json")
+	createSessionResponse, err := app.Test(createSessionRequest)
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusCreated, createSessionResponse.StatusCode)
+
+	var sessionPayload struct {
+		Data struct {
+			Session struct {
+				ID string `json:"id"`
+			} `json:"session"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.NewDecoder(createSessionResponse.Body).Decode(&sessionPayload))
+	id := sessionPayload.Data.Session.ID
+	require.NotEmpty(t, id)
+
+	deleteRequest := httptest.NewRequest(string(rest.DeleteSessionMethod), "/api/v1/sessions/"+id, nil)
+	deleteResponse, err := app.Test(deleteRequest)
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusOK, deleteResponse.StatusCode)
+
+	var deletePayload map[string]any
+	require.NoError(t, json.NewDecoder(deleteResponse.Body).Decode(&deletePayload))
+	assert.Equal(t, true, deletePayload["is_success"])
+	assert.Equal(t, map[string]any{}, deletePayload["data"])
 }

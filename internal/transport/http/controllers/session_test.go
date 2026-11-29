@@ -49,7 +49,7 @@ func TestSessionController_CreateGetUpdateDelete(t *testing.T) {
 	app.Put("/sessions/:id", controller.Update)
 	app.Delete("/sessions/:id", controller.Delete)
 
-	createdRequest := httptest.NewRequest("POST", "/sessions", strings.NewReader(`{"session":{"title":"Chat"}}`))
+	createdRequest := httptest.NewRequest("POST", "/sessions", strings.NewReader(`{"session":{"title":"Chat","current_model":"gpt-4","current_provider_id":"provider-1"}}`))
 	createdRequest.Header.Set("Content-Type", "application/json")
 	createdResponse, err := app.Test(createdRequest)
 	require.NoError(t, err)
@@ -70,7 +70,7 @@ func TestSessionController_CreateGetUpdateDelete(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, getResponse.StatusCode)
 
-	updateRequest := httptest.NewRequest("PUT", "/sessions/"+id, strings.NewReader(`{"session":{"title":"Renamed"}}`))
+	updateRequest := httptest.NewRequest("PUT", "/sessions/"+id, strings.NewReader(`{"session":{"title":"Renamed","current_model":"gpt-4o","current_provider_id":"provider-2"}}`))
 	updateRequest.Header.Set("Content-Type", "application/json")
 	updateResponse, err := app.Test(updateRequest)
 	require.NoError(t, err)
@@ -79,6 +79,15 @@ func TestSessionController_CreateGetUpdateDelete(t *testing.T) {
 	deleteResponse, err := app.Test(httptest.NewRequest("DELETE", "/sessions/"+id, nil))
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, deleteResponse.StatusCode)
+
+	var deletePayload map[string]any
+	require.NoError(t, json.NewDecoder(deleteResponse.Body).Decode(&deletePayload))
+	assert.Equal(t, true, deletePayload["is_success"])
+	assert.Equal(t, map[string]any{}, deletePayload["data"])
+
+	getDeletedResponse, err := app.Test(httptest.NewRequest("GET", "/sessions/"+id, nil))
+	require.NoError(t, err)
+	assert.NotEqual(t, fiber.StatusOK, getDeletedResponse.StatusCode)
 }
 
 func TestSessionController_List(t *testing.T) {

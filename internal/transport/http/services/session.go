@@ -78,14 +78,12 @@ func (m *SessionService) DeleteSession(ctx context.Context, request *rest.Delete
 		return nil, apperrors.ErrBadRequest
 	}
 
-	data, err := m.sessionMgr.DeleteUserSession(ctx, request.ID)
+	_, err := m.sessionMgr.DeleteUserSession(ctx, request.ID)
 	if err != nil {
 		return nil, err
 	}
 
-	return &rest.DeleteSessionResponse{
-		Session: m.sessionMapper.ToDto(data),
-	}, nil
+	return &rest.DeleteSessionResponse{}, nil
 }
 
 // @Injectable
