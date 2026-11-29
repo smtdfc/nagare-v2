@@ -35,6 +35,8 @@ func (s *Server) Listen() {
 	}
 }
 
+var errorLogger = logger.NewLogger()
+
 func handleError(ctx fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
 	message := apperrors.ErrInternal.Message
@@ -52,6 +54,8 @@ func handleError(ctx fiber.Ctx, err error) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		code = fiber.StatusGatewayTimeout
 		message = "request timeout"
+	default:
+		errorLogger.Error("unhandled request error", "err", err, "method", ctx.Method(), "path", ctx.Path())
 	}
 
 	return utils.ResponseError(ctx, message, code)
