@@ -16,9 +16,17 @@ type Manager struct {
 	modelProviderRepo *repositories.ModelProviderRepository
 }
 
+func (m *Manager) logError(message string, args ...any) {
+	if m.logger == nil {
+		return
+	}
+	m.logger.Error(message, args...)
+}
+
 func (m *Manager) AddProvider(ctx context.Context, entity *domains.ModelProvider) (*domains.ModelProvider, error) {
 	err := m.modelProviderRepo.Create(ctx, entity)
 	if err != nil {
+		m.logError("add model provider failed", "err", err)
 		return nil, apperrors.ErrAddModelProviderFailed
 	}
 
@@ -31,6 +39,7 @@ func (m *Manager) GetProvider(ctx context.Context, id string) (*domains.ModelPro
 		return nil, apperrors.ErrModelProviderNotFound
 	}
 	if err != nil {
+		m.logError("get model provider failed", "err", err, "id", id)
 		return nil, apperrors.ErrGetModelProviderFailed
 	}
 
@@ -40,6 +49,7 @@ func (m *Manager) GetProvider(ctx context.Context, id string) (*domains.ModelPro
 func (m *Manager) ListProviders(ctx context.Context) ([]*domains.ModelProvider, error) {
 	entities, err := m.modelProviderRepo.List(ctx)
 	if err != nil {
+		m.logError("list model providers failed", "err", err)
 		return nil, apperrors.ErrListModelProvidersFailed
 	}
 
@@ -52,6 +62,7 @@ func (m *Manager) UpdateProvider(ctx context.Context, entity *domains.ModelProvi
 		return nil, apperrors.ErrModelProviderNotFound
 	}
 	if err != nil {
+		m.logError("update model provider failed", "err", err, "id", entity.ID)
 		return nil, apperrors.ErrUpdateModelProviderFailed
 	}
 
@@ -69,6 +80,7 @@ func (m *Manager) DeleteProvider(ctx context.Context, id string) (*domains.Model
 		return nil, apperrors.ErrModelProviderNotFound
 	}
 	if err != nil {
+		m.logError("delete model provider failed", "err", err, "id", id)
 		return nil, apperrors.ErrDeleteModelProviderFailed
 	}
 
