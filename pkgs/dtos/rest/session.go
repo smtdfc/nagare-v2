@@ -12,14 +12,21 @@ type Session struct {
 	Title    string      `json:"title"`
 	Type     SessionType `json:"type"`
 	PluginID string      `json:"plugin_id,omitempty"`
+
+	CurrentModel      string `json:"current_model,omitempty"`
+	CurrentProviderID string `json:"current_provider_id,omitempty"`
 }
 
 type SessionCreate struct {
-	Title string `json:"title"`
+	Title             string `json:"title"`
+	CurrentModel      string `json:"current_model,omitempty"`
+	CurrentProviderID string `json:"current_provider_id,omitempty"`
 }
 
 type SessionUpdate struct {
-	Title string `json:"title"`
+	Title             string `json:"title"`
+	CurrentModel      string `json:"current_model,omitempty"`
+	CurrentProviderID string `json:"current_provider_id,omitempty"`
 }
 
 // Create session
@@ -86,5 +93,4 @@ type DeleteSessionRequest struct {
 }
 
 type DeleteSessionResponse struct {
-	Session *Session `json:"session"`
 }

@@ -10,15 +10,17 @@ import (
 
 func TestSessionJSON(t *testing.T) {
 	session := &Session{
-		ID:       "session-1",
-		Title:    "Chat",
-		Type:     SessionTypeUser,
-		PluginID: "plugin-1",
+		ID:                "session-1",
+		Title:             "Chat",
+		Type:              SessionTypeUser,
+		PluginID:          "plugin-1",
+		CurrentModel:      "gpt-4",
+		CurrentProviderID: "provider-1",
 	}
 
 	payload, err := json.Marshal(session)
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"id":"session-1","title":"Chat","type":"user","plugin_id":"plugin-1"}`, string(payload))
+	assert.JSONEq(t, `{"id":"session-1","title":"Chat","type":"user","plugin_id":"plugin-1","current_model":"gpt-4","current_provider_id":"provider-1"}`, string(payload))
 }
 
 func TestSessionJSON_OmitsEmptyPluginID(t *testing.T) {
@@ -28,10 +30,20 @@ func TestSessionJSON_OmitsEmptyPluginID(t *testing.T) {
 }
 
 func TestCreateSessionRequestJSON(t *testing.T) {
-	request := &CreateSessionRequest{Session: SessionCreate{Title: "Chat"}}
+	request := &CreateSessionRequest{Session: SessionCreate{Title: "Chat", CurrentModel: "gpt-4", CurrentProviderID: "provider-1"}}
 	payload, err := json.Marshal(request)
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"session":{"title":"Chat"}}`, string(payload))
+	assert.JSONEq(t, `{"session":{"title":"Chat","current_model":"gpt-4","current_provider_id":"provider-1"}}`, string(payload))
+}
+
+func TestDeleteSessionResponseJSON(t *testing.T) {
+	payload, err := json.Marshal(&ApiResponse[DeleteSessionResponse]{
+		IsSuccess: true,
+		Data:      DeleteSessionResponse{},
+		Error:     nil,
+	})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"is_success":true,"data":{},"error":null}`, string(payload))
 }
 
 func TestSessionEndpointConstants(t *testing.T) {
