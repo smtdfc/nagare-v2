@@ -60,6 +60,23 @@ func TestRunMigration_CreatesSessionsTable(t *testing.T) {
 	assert.Equal(t, 1, count)
 }
 
+func TestRunMigration_CreatesSessionModelColumns(t *testing.T) {
+	db, err := InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "main.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var count int
+	err = db.NewRaw(
+		"SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name IN (?, ?)",
+		"current_model",
+		"current_provider",
+	).Scan(t.Context(), &count)
+	require.NoError(t, err)
+	assert.Equal(t, 2, count)
+}
+
 func TestInitDatabase_PathWithSpaces(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "my data", "main.db")

@@ -13,6 +13,25 @@ import (
 	"github.com/uptrace/bun/driver/sqliteshim"
 )
 
+func ensureColumns(ctx context.Context, db *bun.DB, table string, columns map[string]string) error {
+	for name, definition := range columns {
+		var count int
+		err := db.NewRaw("SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?", table, name).Scan(ctx, &count)
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			continue
+		}
+
+		_, err = db.ExecContext(ctx, "ALTER TABLE "+table+" ADD COLUMN "+name+" "+definition)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func RunMigration(db *bun.DB) error {
 	ctx := context.Background()
 	models := []interface{}{
@@ -30,7 +49,10 @@ func RunMigration(db *bun.DB) error {
 		}
 	}
 
-	return nil
+	return ensureColumns(ctx, db, "sessions", map[string]string{
+		"current_model":    "VARCHAR",
+		"current_provider": "uuid",
+	})
 }
 
 // @Injectable
