@@ -1,0 +1,94 @@
+package repositories
+
+import (
+	"context"
+	"database/sql"
+	"path/filepath"
+	"testing"
+
+	"github.com/smtdfc/nagare/core/datastore/database"
+	"github.com/smtdfc/nagare/core/datastore/database/models"
+	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	"github.com/smtdfc/nagare/core/domains"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
+)
+
+func newSessionTestRepository(t *testing.T) (*SessionRepository, *bun.DB) {
+	t.Helper()
+	db, err := database.InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "main.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	return NewSessionRepository(db), db
+}
+
+func TestSessionRepository_CreateGetUpdateDelete(t *testing.T) {
+	repo, _ := newSessionTestRepository(t)
+	session := &domains.Session{Title: "Chat", Type: domains.UserSession}
+
+	require.NoError(t, repo.Create(context.Background(), session))
+	assert.NotEmpty(t, session.ID)
+
+	got, err := repo.GetByID(context.Background(), session.ID)
+	require.NoError(t, err)
+	assert.Equal(t, session.ID, got.ID)
+	assert.Equal(t, "Chat", got.Title)
+	assert.Equal(t, domains.UserSession, got.Type)
+
+	got.Title = "Renamed"
+	require.NoError(t, repo.Update(context.Background(), got))
+	updated, err := repo.GetByID(context.Background(), session.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Renamed", updated.Title)
+
+	require.NoError(t, repo.Delete(context.Background(), session.ID))
+	_, err = repo.GetByID(context.Background(), session.ID)
+	assert.ErrorIs(t, err, sql.ErrNoRows)
+}
+
+func TestSessionRepository_ListByType(t *testing.T) {
+	repo, _ := newSessionTestRepository(t)
+	ctx := context.Background()
+
+	for _, session := range []*domains.Session{
+		{Title: "User one", Type: domains.UserSession},
+		{Title: "User two", Type: domains.UserSession},
+		{Title: "Plugin", Type: domains.PluginSession, PluginID: "plugin-1"},
+	} {
+		require.NoError(t, repo.Create(ctx, session))
+	}
+
+	users, err := repo.ListByType(ctx, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, users, 2)
+	assert.Equal(t, "User one", users[0].Title)
+	assert.Equal(t, "User two", users[1].Title)
+
+	plugins, err := repo.ListByType(ctx, domains.PluginSession)
+	require.NoError(t, err)
+	require.Len(t, plugins, 1)
+	assert.Equal(t, "Plugin", plugins[0].Title)
+	assert.Equal(t, "plugin-1", plugins[0].PluginID)
+
+	all, err := repo.ListByType(ctx, "")
+	require.NoError(t, err)
+	assert.Len(t, all, 3)
+}
+
+func TestSessionRepository_MapTypes(t *testing.T) {
+	repo := &SessionRepository{}
+	assert.Equal(t, models.PluginSession, repo.mapTypeToModel(domains.PluginSession))
+	assert.Equal(t, models.UserSession, repo.mapTypeToModel(domains.SessionType("unknown")))
+	assert.Equal(t, domains.PluginSession, repo.mapTypeToDomain(models.PluginSession))
+	assert.Equal(t, domains.UserSession, repo.mapTypeToDomain(models.SessionType(99)))
+}
+
+func TestSessionRepository_UpdateDeleteMissingRows(t *testing.T) {
+	repo, _ := newSessionTestRepository(t)
+
+	assert.ErrorIs(t, repo.Update(context.Background(), &domains.Session{ID: "missing", Title: "Nope"}), sql.ErrNoRows)
+	assert.ErrorIs(t, repo.Delete(context.Background(), "missing"), sql.ErrNoRows)
+}
