@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
@@ -43,7 +44,16 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusCreated, response.StatusCode)
 
-	getResponse, err := app.Test(httptest.NewRequest("GET", rest.AddModelProviderEndpoint, nil))
+	getResponse, err := app.Test(httptest.NewRequest(string(rest.ListModelProvidersMethod), rest.ListModelProvidersEndpoint, nil))
 	require.NoError(t, err)
-	assert.Equal(t, fiber.StatusMethodNotAllowed, getResponse.StatusCode)
+	assert.Equal(t, fiber.StatusOK, getResponse.StatusCode)
+
+	var payload struct {
+		Data struct {
+			ModelProviders []map[string]any `json:"model_providers"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.NewDecoder(getResponse.Body).Decode(&payload))
+	require.Len(t, payload.Data.ModelProviders, 1)
+	assert.Equal(t, "OpenAI", payload.Data.ModelProviders[0]["name"])
 }

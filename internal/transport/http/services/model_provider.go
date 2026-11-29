@@ -30,6 +30,62 @@ func (m *ModelProviderService) AddModelProvider(ctx context.Context, request *re
 	}, nil
 }
 
+func (m *ModelProviderService) GetModelProvider(ctx context.Context, request *rest.GetModelProviderRequest) (*rest.GetModelProviderResponse, error) {
+	if request == nil || request.ID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	data, err := m.modelProviderMgr.GetProvider(ctx, request.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.GetModelProviderResponse{
+		ModelProvider: m.modelProviderMapper.ToDto(data),
+	}, nil
+}
+
+func (m *ModelProviderService) ListModelProviders(ctx context.Context) (*rest.ListModelProvidersResponse, error) {
+	data, err := m.modelProviderMgr.ListProviders(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.ListModelProvidersResponse{
+		ModelProviders: m.modelProviderMapper.ToDtoList(data),
+	}, nil
+}
+
+func (m *ModelProviderService) UpdateModelProvider(ctx context.Context, request *rest.UpdateModelProviderRequest) (*rest.UpdateModelProviderResponse, error) {
+	if request == nil || request.ID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	entity := m.modelProviderMapper.ToDomainFromUpdateDto(&request.ModelProvider)
+	entity.ID = request.ID
+	data, err := m.modelProviderMgr.UpdateProvider(ctx, entity)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.UpdateModelProviderResponse{
+		ModelProvider: m.modelProviderMapper.ToDto(data),
+	}, nil
+}
+
+func (m *ModelProviderService) DeleteModelProvider(ctx context.Context, request *rest.DeleteModelProviderRequest) (*rest.DeleteModelProviderResponse, error) {
+	if request == nil || request.ID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	_, err := m.modelProviderMgr.DeleteProvider(ctx, request.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.DeleteModelProviderResponse{}, nil
+}
+
 // @Injectable
 func NewModelProviderService(modelProviderMapper *mappers.ModelProviderMapper, modelProviderMgr *modelprovider.Manager) *ModelProviderService {
 	return &ModelProviderService{
