@@ -16,6 +16,13 @@ type SessionManager struct {
 	sessionRepo *repositories.SessionRepository
 }
 
+func (m *SessionManager) logError(message string, args ...any) {
+	if m.logger == nil {
+		return
+	}
+	m.logger.Error(message, args...)
+}
+
 func (m *SessionManager) createSession(
 	ctx context.Context,
 	entity *domains.Session,
@@ -27,6 +34,7 @@ func (m *SessionManager) createSession(
 
 	err := m.sessionRepo.Create(ctx, entity)
 	if err != nil {
+		m.logError("create session failed", "err", err, "type", sessionType, "plugin_id", pluginID)
 		return nil, apperrors.ErrCreateSessionFailed
 	}
 
@@ -47,6 +55,7 @@ func (m *SessionManager) getSession(ctx context.Context, id string, sessionType 
 		return nil, apperrors.ErrSessionNotFound
 	}
 	if err != nil {
+		m.logError("get session failed", "err", err, "id", id, "type", sessionType)
 		return nil, apperrors.ErrGetSessionFailed
 	}
 	if entity.Type != sessionType {
@@ -63,6 +72,7 @@ func (m *SessionManager) GetUserSession(ctx context.Context, id string) (*domain
 func (m *SessionManager) listSessions(ctx context.Context, sessionType domains.SessionType) ([]*domains.Session, error) {
 	entities, err := m.sessionRepo.ListByType(ctx, sessionType)
 	if err != nil {
+		m.logError("list sessions failed", "err", err, "type", sessionType)
 		return nil, apperrors.ErrListSessionsFailed
 	}
 
@@ -88,11 +98,14 @@ func (m *SessionManager) updateSession(
 	}
 
 	existing.Title = entity.Title
+	existing.CurrentModel = entity.CurrentModel
+	existing.CurrentProviderID = entity.CurrentProviderID
 	err = m.sessionRepo.Update(ctx, existing)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, apperrors.ErrSessionNotFound
 	}
 	if err != nil {
+		m.logError("update session failed", "err", err, "id", entity.ID, "type", sessionType)
 		return nil, apperrors.ErrUpdateSessionFailed
 	}
 
@@ -114,6 +127,7 @@ func (m *SessionManager) deleteSession(ctx context.Context, id string, sessionTy
 		return nil, apperrors.ErrSessionNotFound
 	}
 	if err != nil {
+		m.logError("delete session failed", "err", err, "id", id, "type", sessionType)
 		return nil, apperrors.ErrDeleteSessionFailed
 	}
 

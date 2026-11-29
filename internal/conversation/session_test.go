@@ -33,11 +33,13 @@ func TestSessionManager_CreateGetListUpdateDelete(t *testing.T) {
 	manager, _ := newSessionTestManager(t)
 	ctx := context.Background()
 
-	created, err := manager.CreateUserSession(ctx, &domains.Session{Title: "Chat"})
+	created, err := manager.CreateUserSession(ctx, &domains.Session{Title: "Chat", CurrentModel: "gpt-4", CurrentProviderID: "provider-1"})
 	require.NoError(t, err)
 	assert.NotEmpty(t, created.ID)
 	assert.Equal(t, domains.UserSession, created.Type)
 	assert.Equal(t, "", created.PluginID)
+	assert.Equal(t, "gpt-4", created.CurrentModel)
+	assert.Equal(t, "provider-1", created.CurrentProviderID)
 
 	got, err := manager.GetUserSession(ctx, created.ID)
 	require.NoError(t, err)
@@ -48,9 +50,11 @@ func TestSessionManager_CreateGetListUpdateDelete(t *testing.T) {
 	require.Len(t, listed, 1)
 	assert.Equal(t, created.ID, listed[0].ID)
 
-	updated, err := manager.UpdateUserSession(ctx, &domains.Session{ID: created.ID, Title: "Renamed"})
+	updated, err := manager.UpdateUserSession(ctx, &domains.Session{ID: created.ID, Title: "Renamed", CurrentModel: "gpt-4o", CurrentProviderID: "provider-2"})
 	require.NoError(t, err)
 	assert.Equal(t, "Renamed", updated.Title)
+	assert.Equal(t, "gpt-4o", updated.CurrentModel)
+	assert.Equal(t, "provider-2", updated.CurrentProviderID)
 
 	deleted, err := manager.DeleteUserSession(ctx, created.ID)
 	require.NoError(t, err)
