@@ -12,4 +12,7 @@ type Session struct {
 	Title    string
 	Type     SessionType
 	PluginID string
+
+	CurrentModel      string
+	CurrentProviderID string
 }
