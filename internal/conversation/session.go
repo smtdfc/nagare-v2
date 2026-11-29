@@ -1,0 +1,133 @@
+package conversation
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"github.com/smtdfc/nagare/core/datastore/database/repositories"
+	"github.com/smtdfc/nagare/core/domains"
+	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/pkgs/logger"
+)
+
+type SessionManager struct {
+	logger      *logger.Logger
+	sessionRepo *repositories.SessionRepository
+}
+
+func (m *SessionManager) createSession(
+	ctx context.Context,
+	entity *domains.Session,
+	sessionType domains.SessionType,
+	pluginID string,
+) (*domains.Session, error) {
+	entity.Type = sessionType
+	entity.PluginID = pluginID
+
+	err := m.sessionRepo.Create(ctx, entity)
+	if err != nil {
+		return nil, apperrors.ErrCreateSessionFailed
+	}
+
+	return entity, nil
+}
+
+func (m *SessionManager) CreateUserSession(ctx context.Context, entity *domains.Session) (*domains.Session, error) {
+	if entity == nil {
+		return nil, apperrors.ErrCreateSessionFailed
+	}
+
+	return m.createSession(ctx, entity, domains.UserSession, "")
+}
+
+func (m *SessionManager) getSession(ctx context.Context, id string, sessionType domains.SessionType) (*domains.Session, error) {
+	entity, err := m.sessionRepo.GetByID(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apperrors.ErrSessionNotFound
+	}
+	if err != nil {
+		return nil, apperrors.ErrGetSessionFailed
+	}
+	if entity.Type != sessionType {
+		return nil, apperrors.ErrSessionNotFound
+	}
+
+	return entity, nil
+}
+
+func (m *SessionManager) GetUserSession(ctx context.Context, id string) (*domains.Session, error) {
+	return m.getSession(ctx, id, domains.UserSession)
+}
+
+func (m *SessionManager) listSessions(ctx context.Context, sessionType domains.SessionType) ([]*domains.Session, error) {
+	entities, err := m.sessionRepo.ListByType(ctx, sessionType)
+	if err != nil {
+		return nil, apperrors.ErrListSessionsFailed
+	}
+
+	return entities, nil
+}
+
+func (m *SessionManager) ListUserSessions(ctx context.Context) ([]*domains.Session, error) {
+	return m.listSessions(ctx, domains.UserSession)
+}
+
+func (m *SessionManager) updateSession(
+	ctx context.Context,
+	entity *domains.Session,
+	sessionType domains.SessionType,
+) (*domains.Session, error) {
+	if entity == nil {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	existing, err := m.getSession(ctx, entity.ID, sessionType)
+	if err != nil {
+		return nil, err
+	}
+
+	existing.Title = entity.Title
+	err = m.sessionRepo.Update(ctx, existing)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apperrors.ErrSessionNotFound
+	}
+	if err != nil {
+		return nil, apperrors.ErrUpdateSessionFailed
+	}
+
+	return existing, nil
+}
+
+func (m *SessionManager) UpdateUserSession(ctx context.Context, entity *domains.Session) (*domains.Session, error) {
+	return m.updateSession(ctx, entity, domains.UserSession)
+}
+
+func (m *SessionManager) deleteSession(ctx context.Context, id string, sessionType domains.SessionType) (*domains.Session, error) {
+	entity, err := m.getSession(ctx, id, sessionType)
+	if err != nil {
+		return nil, err
+	}
+
+	err = m.sessionRepo.Delete(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apperrors.ErrSessionNotFound
+	}
+	if err != nil {
+		return nil, apperrors.ErrDeleteSessionFailed
+	}
+
+	return entity, nil
+}
+
+func (m *SessionManager) DeleteUserSession(ctx context.Context, id string) (*domains.Session, error) {
+	return m.deleteSession(ctx, id, domains.UserSession)
+}
+
+// @Injectable
+func NewSessionManager(logger *logger.Logger, sessionRepo *repositories.SessionRepository) *SessionManager {
+	return &SessionManager{
+		logger:      logger,
+		sessionRepo: sessionRepo,
+	}
+}

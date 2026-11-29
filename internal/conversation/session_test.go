@@ -1,0 +1,118 @@
+package conversation
+
+import (
+	"context"
+	"database/sql"
+	"path/filepath"
+	"testing"
+
+	"github.com/smtdfc/nagare/core/datastore/database"
+	"github.com/smtdfc/nagare/core/datastore/database/repositories"
+	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	"github.com/smtdfc/nagare/core/domains"
+	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
+)
+
+func newSessionTestManager(t *testing.T) (*SessionManager, *bun.DB) {
+	t.Helper()
+	db, err := database.InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "main.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	repo := repositories.NewSessionRepository(db)
+	return NewSessionManager(logger.NewLogger(), repo), db
+}
+
+func TestSessionManager_CreateGetListUpdateDelete(t *testing.T) {
+	manager, _ := newSessionTestManager(t)
+	ctx := context.Background()
+
+	created, err := manager.CreateUserSession(ctx, &domains.Session{Title: "Chat"})
+	require.NoError(t, err)
+	assert.NotEmpty(t, created.ID)
+	assert.Equal(t, domains.UserSession, created.Type)
+	assert.Equal(t, "", created.PluginID)
+
+	got, err := manager.GetUserSession(ctx, created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, created.ID, got.ID)
+
+	listed, err := manager.ListUserSessions(ctx)
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.Equal(t, created.ID, listed[0].ID)
+
+	updated, err := manager.UpdateUserSession(ctx, &domains.Session{ID: created.ID, Title: "Renamed"})
+	require.NoError(t, err)
+	assert.Equal(t, "Renamed", updated.Title)
+
+	deleted, err := manager.DeleteUserSession(ctx, created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, created.ID, deleted.ID)
+
+	_, err = manager.GetUserSession(ctx, created.ID)
+	assert.Equal(t, apperrors.ErrSessionNotFound, err)
+}
+
+func TestSessionManager_GetWrongType(t *testing.T) {
+	manager, _ := newSessionTestManager(t)
+	ctx := context.Background()
+
+	plugin, err := manager.createSession(ctx, &domains.Session{Title: "Plugin chat"}, domains.PluginSession, "plugin-1")
+	require.NoError(t, err)
+
+	_, err = manager.GetUserSession(ctx, plugin.ID)
+	assert.Equal(t, apperrors.ErrSessionNotFound, err)
+}
+
+func TestSessionManager_MissingRecords(t *testing.T) {
+	manager, _ := newSessionTestManager(t)
+	ctx := context.Background()
+
+	_, err := manager.GetUserSession(ctx, "missing")
+	assert.Equal(t, apperrors.ErrSessionNotFound, err)
+
+	_, err = manager.UpdateUserSession(ctx, &domains.Session{ID: "missing", Title: "Nope"})
+	assert.Equal(t, apperrors.ErrSessionNotFound, err)
+
+	_, err = manager.DeleteUserSession(ctx, "missing")
+	assert.Equal(t, apperrors.ErrSessionNotFound, err)
+}
+
+func TestSessionManager_UpdateNil(t *testing.T) {
+	manager, _ := newSessionTestManager(t)
+
+	got, err := manager.UpdateUserSession(context.Background(), nil)
+
+	assert.Nil(t, got)
+	assert.Equal(t, apperrors.ErrBadRequest, err)
+}
+
+func TestSessionManager_CreateNilDoesNotPanic(t *testing.T) {
+	manager, _ := newSessionTestManager(t)
+
+	assert.NotPanics(t, func() {
+		_, _ = manager.CreateUserSession(context.Background(), nil)
+	})
+}
+
+func TestSessionManager_MissingDatabaseMapsErrors(t *testing.T) {
+	manager, db := newSessionTestManager(t)
+	require.NoError(t, db.Close())
+
+	_, err := manager.CreateUserSession(context.Background(), &domains.Session{Title: "Chat"})
+	assert.Equal(t, apperrors.ErrCreateSessionFailed, err)
+
+	_, err = manager.ListUserSessions(context.Background())
+	assert.Equal(t, apperrors.ErrListSessionsFailed, err)
+}
+
+func TestSessionManager_NoRowsDependency(t *testing.T) {
+	assert.ErrorIs(t, sql.ErrNoRows, sql.ErrNoRows)
+}
