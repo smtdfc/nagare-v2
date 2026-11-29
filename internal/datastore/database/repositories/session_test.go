@@ -27,7 +27,7 @@ func newSessionTestRepository(t *testing.T) (*SessionRepository, *bun.DB) {
 
 func TestSessionRepository_CreateGetUpdateDelete(t *testing.T) {
 	repo, _ := newSessionTestRepository(t)
-	session := &domains.Session{Title: "Chat", Type: domains.UserSession}
+	session := &domains.Session{Title: "Chat", Type: domains.UserSession, CurrentModel: "gpt-4", CurrentProviderID: "provider-1"}
 
 	require.NoError(t, repo.Create(context.Background(), session))
 	assert.NotEmpty(t, session.ID)
@@ -37,12 +37,18 @@ func TestSessionRepository_CreateGetUpdateDelete(t *testing.T) {
 	assert.Equal(t, session.ID, got.ID)
 	assert.Equal(t, "Chat", got.Title)
 	assert.Equal(t, domains.UserSession, got.Type)
+	assert.Equal(t, "gpt-4", got.CurrentModel)
+	assert.Equal(t, "provider-1", got.CurrentProviderID)
 
 	got.Title = "Renamed"
+	got.CurrentModel = "gpt-4o"
+	got.CurrentProviderID = "provider-2"
 	require.NoError(t, repo.Update(context.Background(), got))
 	updated, err := repo.GetByID(context.Background(), session.ID)
 	require.NoError(t, err)
 	assert.Equal(t, "Renamed", updated.Title)
+	assert.Equal(t, "gpt-4o", updated.CurrentModel)
+	assert.Equal(t, "provider-2", updated.CurrentProviderID)
 
 	require.NoError(t, repo.Delete(context.Background(), session.ID))
 	_, err = repo.GetByID(context.Background(), session.ID)

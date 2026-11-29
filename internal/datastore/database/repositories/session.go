@@ -37,10 +37,12 @@ func (m *SessionRepository) mapToModel(entity *domains.Session) *models.Session 
 	sessionType := m.mapTypeToModel(entity.Type)
 
 	return &models.Session{
-		ID:       entity.ID,
-		Title:    entity.Title,
-		Type:     sessionType,
-		PluginID: entity.PluginID,
+		ID:                entity.ID,
+		Title:             entity.Title,
+		Type:              sessionType,
+		PluginID:          entity.PluginID,
+		CurrentModel:      entity.CurrentModel,
+		CurrentProviderID: entity.CurrentProviderID,
 	}
 }
 
@@ -48,10 +50,12 @@ func (m *SessionRepository) mapToDomain(model *models.Session) *domains.Session 
 	sessionType := m.mapTypeToDomain(model.Type)
 
 	return &domains.Session{
-		ID:       model.ID,
-		Title:    model.Title,
-		Type:     sessionType,
-		PluginID: model.PluginID,
+		ID:                model.ID,
+		Title:             model.Title,
+		Type:              sessionType,
+		PluginID:          model.PluginID,
+		CurrentModel:      model.CurrentModel,
+		CurrentProviderID: model.CurrentProviderID,
 	}
 }
 
@@ -100,7 +104,7 @@ func (m *SessionRepository) ListByType(ctx context.Context, sessionType domains.
 func (m *SessionRepository) Update(ctx context.Context, entity *domains.Session) error {
 	model := m.mapToModel(entity)
 	result, err := m.db.NewUpdate().Model(model).
-		Column("title", "type", "plugin_id").
+		Column("title", "type", "plugin_id", "current_model", "current_provider").
 		Set("updated_at = ?", time.Now()).
 		WherePK().
 		Exec(ctx)

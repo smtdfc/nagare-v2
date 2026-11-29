@@ -22,6 +22,10 @@ type Session struct {
 	Type     SessionType `bun:",default:0"`
 	PluginID string      `bun:",nullzero,type:uuid"`
 
+	CurrentModel      string         `bun:",nullzero"`
+	CurrentProviderID string         `bun:"current_provider,nullzero,type:uuid"`
+	CurrentProvider   *ModelProvider `bun:"rel:belongs-to,join:current_provider=id"`
+
 	CreatedAt time.Time `bun:",nullzero,notnull,default:current_timestamp"`
 	UpdatedAt time.Time `bun:",nullzero,notnull,default:current_timestamp"`
 }
