@@ -1,0 +1,90 @@
+package rest
+
+type SessionType string
+
+const (
+	SessionTypeUser   SessionType = "user"
+	SessionTypePlugin SessionType = "plugin"
+)
+
+type Session struct {
+	ID       string      `json:"id"`
+	Title    string      `json:"title"`
+	Type     SessionType `json:"type"`
+	PluginID string      `json:"plugin_id,omitempty"`
+}
+
+type SessionCreate struct {
+	Title string `json:"title"`
+}
+
+type SessionUpdate struct {
+	Title string `json:"title"`
+}
+
+// Create session
+const (
+	CreateSessionEndpoint = "/api/v1/sessions"
+	CreateSessionMethod   = POST
+)
+
+type CreateSessionRequest struct {
+	Session SessionCreate `json:"session"`
+}
+
+type CreateSessionResponse struct {
+	Session *Session `json:"session"`
+}
+
+// Get session
+const (
+	GetSessionEndpoint = "/api/v1/sessions/:id"
+	GetSessionMethod   = GET
+)
+
+type GetSessionRequest struct {
+	ID string `json:"id"`
+}
+
+type GetSessionResponse struct {
+	Session *Session `json:"session"`
+}
+
+// List sessions
+const (
+	ListSessionsEndpoint = "/api/v1/sessions"
+	ListSessionsMethod   = GET
+)
+
+type ListSessionsResponse struct {
+	Sessions []*Session `json:"sessions"`
+}
+
+// Update session
+const (
+	UpdateSessionEndpoint = "/api/v1/sessions/:id"
+	UpdateSessionMethod   = PUT
+)
+
+type UpdateSessionRequest struct {
+	ID      string        `json:"id"`
+	Session SessionUpdate `json:"session"`
+}
+
+type UpdateSessionResponse struct {
+	Session *Session `json:"session"`
+}
+
+// Delete session
+const (
+	DeleteSessionEndpoint = "/api/v1/sessions/:id"
+	DeleteSessionMethod   = DELETE
+)
+
+type DeleteSessionRequest struct {
+	ID string `json:"id"`
+}
+
+type DeleteSessionResponse struct {
+	Session *Session `json:"session"`
+}
