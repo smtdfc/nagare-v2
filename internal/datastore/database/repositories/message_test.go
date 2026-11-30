@@ -1,0 +1,69 @@
+package repositories
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+
+	"github.com/smtdfc/nagare/core/datastore/database"
+	"github.com/smtdfc/nagare/core/datastore/database/models"
+	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	"github.com/smtdfc/nagare/core/domains"
+	"github.com/smtdfc/nagare/pkgs/message"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func newMessageTestRepository(t *testing.T) (*MessageRepository, *SessionRepository, string) {
+	t.Helper()
+	db, err := database.InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "main.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	sessionRepo := NewSessionRepository(db)
+	session := &domains.Session{Title: "Chat", Type: domains.UserSession}
+	require.NoError(t, sessionRepo.Create(context.Background(), session))
+	return NewMessageRepository(db), sessionRepo, session.ID
+}
+
+func TestMessageRepository_CreateBatchAndDecode(t *testing.T) {
+	repo, _, sessionID := newMessageTestRepository(t)
+	ctx := context.Background()
+	messages := []message.Message{
+		message.NewTextMessage("hello", message.User),
+		message.NewReasoningMessage("thinking"),
+	}
+
+	require.NoError(t, repo.CreateBatch(ctx, sessionID, messages))
+	rows := []*models.Message{}
+	err := repo.db.NewSelect().Model(&rows).Where("session = ?", sessionID).OrderExpr("created_at ASC").Scan(ctx)
+	require.NoError(t, err)
+	decoded, err := DecodeMessages(rows)
+	require.NoError(t, err)
+	require.Len(t, decoded, 2)
+	assert.Equal(t, message.Text, decoded[0].GetType())
+	assert.Equal(t, "hello", decoded[0].(*message.TextMessage).Content)
+	assert.Equal(t, message.Reasoning, decoded[1].GetType())
+	assert.Equal(t, "thinking", decoded[1].(*message.ReasoningMessage).Content)
+}
+
+func TestMessageRepository_CreateBatch_EmptyAndInvalid(t *testing.T) {
+	repo, _, sessionID := newMessageTestRepository(t)
+	ctx := context.Background()
+
+	assert.NoError(t, repo.CreateBatch(ctx, sessionID, nil))
+	assert.Error(t, repo.CreateBatch(ctx, sessionID, []message.Message{nil}))
+	assert.Error(t, repo.CreateBatch(ctx, sessionID, []message.Message{&message.TextMessage{Content: "missing id"}}))
+}
+
+func TestDecodeMessages_RejectsUnknownAndMalformedRows(t *testing.T) {
+	_, _, _ = newMessageTestRepository(t)
+
+	_, err := DecodeMessages([]*models.Message{{Type: "unknown", Content: `{}`}})
+	assert.ErrorContains(t, err, "unknown message type")
+
+	_, err = DecodeMessages([]*models.Message{{Type: string(message.Text), Content: `{`}})
+	assert.Error(t, err)
+}
