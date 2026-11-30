@@ -75,6 +75,41 @@ func TestSessionManager_CreateGetListUpdateDelete(t *testing.T) {
 	assert.Equal(t, apperrors.ErrSessionNotFound, err)
 }
 
+func TestSessionManager_CreateRejectsMissingCurrentProvider(t *testing.T) {
+	manager, _ := newSessionTestManager(t)
+
+	created, err := manager.CreateUserSession(context.Background(), &domains.Session{
+		Title:             "Chat",
+		CurrentProviderID: "missing-provider",
+	})
+
+	assert.Nil(t, created)
+	assert.Equal(t, apperrors.ErrCurrentProviderNotFound, err)
+}
+
+func TestSessionManager_UpdateRejectsMissingCurrentProvider(t *testing.T) {
+	manager, db := newSessionTestManager(t)
+	ctx := context.Background()
+	providerRepo := repositories.NewModelProviderRepository(db)
+	provider := &domains.ModelProvider{Name: "OpenAI", BaseURL: "https://api.openai.com/v1", Compatible: domains.OpenAI}
+	require.NoError(t, providerRepo.Create(ctx, provider))
+	session, err := manager.CreateUserSession(ctx, &domains.Session{Title: "Chat", CurrentProviderID: provider.ID})
+	require.NoError(t, err)
+
+	updated, err := manager.UpdateUserSession(ctx, &domains.Session{
+		ID:                session.ID,
+		Title:             "Changed",
+		CurrentProviderID: "missing-provider",
+	})
+
+	assert.Nil(t, updated)
+	assert.Equal(t, apperrors.ErrCurrentProviderNotFound, err)
+	unchanged, err := manager.GetUserSession(ctx, session.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Chat", unchanged.Title)
+	assert.Equal(t, provider.ID, unchanged.CurrentProviderID)
+}
+
 func TestSessionManager_GetWrongType(t *testing.T) {
 	manager, _ := newSessionTestManager(t)
 	ctx := context.Background()

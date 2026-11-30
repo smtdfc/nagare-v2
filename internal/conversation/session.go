@@ -10,6 +10,7 @@ import (
 	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/smtdfc/nagare/pkgs/message"
 )
 
 type SessionManager struct {
@@ -86,7 +87,7 @@ func (m *SessionManager) getSession(ctx context.Context, id string, sessionType 
 		m.logError("get session failed", "err", err, "id", id, "type", sessionType)
 		return nil, apperrors.ErrGetSessionFailed
 	}
-	if entity.Type != sessionType {
+	if sessionType != "" && entity.Type != sessionType {
 		return nil, apperrors.ErrSessionNotFound
 	}
 
@@ -95,6 +96,46 @@ func (m *SessionManager) getSession(ctx context.Context, id string, sessionType 
 
 func (m *SessionManager) GetUserSession(ctx context.Context, id string) (*domains.Session, error) {
 	return m.getSession(ctx, id, domains.UserSession)
+}
+
+func (m *SessionManager) getSessionWithMessages(
+	ctx context.Context,
+	id string,
+	cursor *string,
+	sessionType domains.SessionType,
+) (*domains.Session, []message.Message, error) {
+	session, messages, err := m.sessionRepo.GetByIDWithMessages(ctx, id, cursor, sessionType)
+	if errors.Is(err, repositories.ErrMessageCursorNotFound) {
+		return nil, nil, apperrors.ErrMessageNotFound
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, apperrors.ErrSessionNotFound
+	}
+	if err != nil {
+		m.logError("get session with messages failed", "err", err, "id", id, "type", sessionType)
+		return nil, nil, apperrors.ErrGetSessionFailed
+	}
+	if sessionType != "" && session.Type != sessionType {
+		return nil, nil, apperrors.ErrSessionNotFound
+	}
+
+	return session, messages, nil
+}
+
+func (m *SessionManager) GetUserSessionWithMessages(
+	ctx context.Context,
+	id string,
+	cursor *string,
+) (*domains.Session, []message.Message, error) {
+	return m.getSessionWithMessages(ctx, id, cursor, domains.UserSession)
+}
+
+func (m *SessionManager) GetPluginSessionWithMessages(
+	ctx context.Context,
+	id string,
+	cursor *string,
+) (*domains.Session, []message.Message, error) {
+	return m.getSessionWithMessages(ctx, id, cursor, domains.PluginSession)
 }
 
 func (m *SessionManager) listSessions(ctx context.Context, sessionType domains.SessionType) ([]*domains.Session, error) {
