@@ -11,6 +11,7 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	"github.com/smtdfc/nagare/core/domains"
 	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,20 +27,30 @@ func newSessionTestManager(t *testing.T) (*SessionManager, *bun.DB) {
 	t.Cleanup(func() { _ = db.Close() })
 
 	repo := repositories.NewSessionRepository(db)
-	return NewSessionManager(logger.NewLogger(), repo), db
+	providerMgr := modelprovider.NewModelProviderManager(
+		logger.NewLogger(),
+		repositories.NewModelProviderRepository(db),
+	)
+	return NewSessionManager(logger.NewLogger(), repo, providerMgr), db
 }
 
 func TestSessionManager_CreateGetListUpdateDelete(t *testing.T) {
-	manager, _ := newSessionTestManager(t)
+	manager, db := newSessionTestManager(t)
 	ctx := context.Background()
 
-	created, err := manager.CreateUserSession(ctx, &domains.Session{Title: "Chat", CurrentModel: "gpt-4", CurrentProviderID: "provider-1"})
+	providerRepo := repositories.NewModelProviderRepository(db)
+	first := &domains.ModelProvider{Name: "OpenAI", BaseURL: "https://api.openai.com/v1", Compatible: domains.OpenAI}
+	second := &domains.ModelProvider{Name: "Anthropic", BaseURL: "https://api.anthropic.com/v1", Compatible: domains.OpenAI}
+	require.NoError(t, providerRepo.Create(ctx, first))
+	require.NoError(t, providerRepo.Create(ctx, second))
+
+	created, err := manager.CreateUserSession(ctx, &domains.Session{Title: "Chat", CurrentModel: "gpt-4", CurrentProviderID: first.ID})
 	require.NoError(t, err)
 	assert.NotEmpty(t, created.ID)
 	assert.Equal(t, domains.UserSession, created.Type)
 	assert.Equal(t, "", created.PluginID)
 	assert.Equal(t, "gpt-4", created.CurrentModel)
-	assert.Equal(t, "provider-1", created.CurrentProviderID)
+	assert.Equal(t, first.ID, created.CurrentProviderID)
 
 	got, err := manager.GetUserSession(ctx, created.ID)
 	require.NoError(t, err)
@@ -50,11 +61,11 @@ func TestSessionManager_CreateGetListUpdateDelete(t *testing.T) {
 	require.Len(t, listed, 1)
 	assert.Equal(t, created.ID, listed[0].ID)
 
-	updated, err := manager.UpdateUserSession(ctx, &domains.Session{ID: created.ID, Title: "Renamed", CurrentModel: "gpt-4o", CurrentProviderID: "provider-2"})
+	updated, err := manager.UpdateUserSession(ctx, &domains.Session{ID: created.ID, Title: "Renamed", CurrentModel: "gpt-4o", CurrentProviderID: second.ID})
 	require.NoError(t, err)
 	assert.Equal(t, "Renamed", updated.Title)
 	assert.Equal(t, "gpt-4o", updated.CurrentModel)
-	assert.Equal(t, "provider-2", updated.CurrentProviderID)
+	assert.Equal(t, second.ID, updated.CurrentProviderID)
 
 	deleted, err := manager.DeleteUserSession(ctx, created.ID)
 	require.NoError(t, err)

@@ -8,12 +8,14 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/database/repositories"
 	"github.com/smtdfc/nagare/core/domains"
 	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/pkgs/logger"
 )
 
 type SessionManager struct {
 	logger      *logger.Logger
 	sessionRepo *repositories.SessionRepository
+	providerMgr *modelprovider.Manager
 }
 
 func (m *SessionManager) logError(message string, args ...any) {
@@ -21,6 +23,25 @@ func (m *SessionManager) logError(message string, args ...any) {
 		return
 	}
 	m.logger.Error(message, args...)
+}
+
+func (m *SessionManager) ensureCurrentProvider(ctx context.Context, id string) error {
+	if id == "" {
+		return nil
+	}
+	if m.providerMgr == nil {
+		return apperrors.ErrGetModelProviderFailed
+	}
+
+	_, err := m.providerMgr.GetProvider(ctx, id)
+	if errors.Is(err, apperrors.ErrModelProviderNotFound) {
+		return apperrors.ErrCurrentProviderNotFound
+	}
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 func (m *SessionManager) createSession(
@@ -31,6 +52,13 @@ func (m *SessionManager) createSession(
 ) (*domains.Session, error) {
 	entity.Type = sessionType
 	entity.PluginID = pluginID
+
+	if err := m.ensureCurrentProvider(ctx, entity.CurrentProviderID); err != nil {
+		if errors.Is(err, apperrors.ErrCurrentProviderNotFound) {
+			return nil, err
+		}
+		return nil, apperrors.ErrCreateSessionFailed
+	}
 
 	err := m.sessionRepo.Create(ctx, entity)
 	if err != nil {
@@ -100,6 +128,14 @@ func (m *SessionManager) updateSession(
 	existing.Title = entity.Title
 	existing.CurrentModel = entity.CurrentModel
 	existing.CurrentProviderID = entity.CurrentProviderID
+
+	if err := m.ensureCurrentProvider(ctx, existing.CurrentProviderID); err != nil {
+		if errors.Is(err, apperrors.ErrCurrentProviderNotFound) {
+			return nil, err
+		}
+		return nil, apperrors.ErrUpdateSessionFailed
+	}
+
 	err = m.sessionRepo.Update(ctx, existing)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, apperrors.ErrSessionNotFound
@@ -139,9 +175,14 @@ func (m *SessionManager) DeleteUserSession(ctx context.Context, id string) (*dom
 }
 
 // @Injectable
-func NewSessionManager(logger *logger.Logger, sessionRepo *repositories.SessionRepository) *SessionManager {
+func NewSessionManager(
+	logger *logger.Logger,
+	sessionRepo *repositories.SessionRepository,
+	providerMgr *modelprovider.Manager,
+) *SessionManager {
 	return &SessionManager{
 		logger:      logger,
 		sessionRepo: sessionRepo,
+		providerMgr: providerMgr,
 	}
 }
