@@ -2,6 +2,7 @@ package routes
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
@@ -34,7 +35,7 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	service := services.NewModelProviderService(mappers.NewModelProviderMapper(), manager)
 	controller := controllers.NewModelProviderController(service)
 	sessionRepo := repositories.NewSessionRepository(db)
-	sessionMgr := conversation.NewSessionManager(logger.NewLogger(), sessionRepo)
+	sessionMgr := conversation.NewSessionManager(logger.NewLogger(), sessionRepo, manager)
 	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr)
 	sessionController := controllers.NewSessionController(sessionService)
 	app := fiber.New()
@@ -62,7 +63,8 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	require.Len(t, payload.Data.ModelProviders, 1)
 	assert.Equal(t, "OpenAI", payload.Data.ModelProviders[0]["name"])
 
-	createSessionBody := `{"session":{"title":"Chat","current_model":"gpt-4","current_provider_id":"provider-1"}}`
+	providerID := payload.Data.ModelProviders[0]["id"].(string)
+	createSessionBody := fmt.Sprintf(`{"session":{"title":"Chat","current_model":"gpt-4","current_provider_id":"%s"}}`, providerID)
 	createSessionRequest := httptest.NewRequest(string(rest.CreateSessionMethod), rest.CreateSessionEndpoint, strings.NewReader(createSessionBody))
 	createSessionRequest.Header.Set("Content-Type", "application/json")
 	createSessionResponse, err := app.Test(createSessionRequest)

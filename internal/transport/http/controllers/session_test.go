@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
@@ -12,14 +13,17 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/database"
 	"github.com/smtdfc/nagare/core/datastore/database/repositories"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	"github.com/smtdfc/nagare/core/domains"
+	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/core/transport/http/services"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
 )
 
-func newTestSessionController(t *testing.T) *SessionController {
+func newTestSessionController(t *testing.T) (*SessionController, *bun.DB) {
 	t.Helper()
 	db, err := database.InitDatabase(&filesystem.DataPaths{
 		MainDatabaseFile: filepath.Join(t.TempDir(), "main.db"),
@@ -28,9 +32,13 @@ func newTestSessionController(t *testing.T) *SessionController {
 	t.Cleanup(func() { _ = db.Close() })
 
 	repo := repositories.NewSessionRepository(db)
-	manager := conversation.NewSessionManager(logger.NewLogger(), repo)
+	providerMgr := modelprovider.NewModelProviderManager(
+		logger.NewLogger(),
+		repositories.NewModelProviderRepository(db),
+	)
+	manager := conversation.NewSessionManager(logger.NewLogger(), repo, providerMgr)
 	service := services.NewSessionService(mappers.NewSessionMapper(), manager)
-	return NewSessionController(service)
+	return NewSessionController(service), db
 }
 
 func TestNewSessionController(t *testing.T) {
@@ -42,14 +50,23 @@ func TestNewSessionController(t *testing.T) {
 }
 
 func TestSessionController_CreateGetUpdateDelete(t *testing.T) {
-	controller := newTestSessionController(t)
+	controller, db := newTestSessionController(t)
+	ctx := t.Context()
+
+	providerRepo := repositories.NewModelProviderRepository(db)
+	first := &domains.ModelProvider{Name: "OpenAI", BaseURL: "https://api.openai.com/v1", Compatible: domains.OpenAI}
+	second := &domains.ModelProvider{Name: "Anthropic", BaseURL: "https://api.anthropic.com/v1", Compatible: domains.OpenAI}
+	require.NoError(t, providerRepo.Create(ctx, first))
+	require.NoError(t, providerRepo.Create(ctx, second))
+
 	app := fiber.New()
 	app.Post("/sessions", controller.Create)
 	app.Get("/sessions/:id", controller.Get)
 	app.Put("/sessions/:id", controller.Update)
 	app.Delete("/sessions/:id", controller.Delete)
 
-	createdRequest := httptest.NewRequest("POST", "/sessions", strings.NewReader(`{"session":{"title":"Chat","current_model":"gpt-4","current_provider_id":"provider-1"}}`))
+	createdBody := fmt.Sprintf(`{"session":{"title":"Chat","current_model":"gpt-4","current_provider_id":"%s"}}`, first.ID)
+	createdRequest := httptest.NewRequest("POST", "/sessions", strings.NewReader(createdBody))
 	createdRequest.Header.Set("Content-Type", "application/json")
 	createdResponse, err := app.Test(createdRequest)
 	require.NoError(t, err)
@@ -70,7 +87,8 @@ func TestSessionController_CreateGetUpdateDelete(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, getResponse.StatusCode)
 
-	updateRequest := httptest.NewRequest("PUT", "/sessions/"+id, strings.NewReader(`{"session":{"title":"Renamed","current_model":"gpt-4o","current_provider_id":"provider-2"}}`))
+	updateBody := fmt.Sprintf(`{"session":{"title":"Renamed","current_model":"gpt-4o","current_provider_id":"%s"}}`, second.ID)
+	updateRequest := httptest.NewRequest("PUT", "/sessions/"+id, strings.NewReader(updateBody))
 	updateRequest.Header.Set("Content-Type", "application/json")
 	updateResponse, err := app.Test(updateRequest)
 	require.NoError(t, err)
@@ -91,7 +109,7 @@ func TestSessionController_CreateGetUpdateDelete(t *testing.T) {
 }
 
 func TestSessionController_List(t *testing.T) {
-	controller := newTestSessionController(t)
+	controller, _ := newTestSessionController(t)
 	app := fiber.New()
 	app.Get("/sessions", controller.List)
 

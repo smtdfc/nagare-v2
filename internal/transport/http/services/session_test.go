@@ -9,7 +9,9 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/database"
 	"github.com/smtdfc/nagare/core/datastore/database/repositories"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	"github.com/smtdfc/nagare/core/domains"
 	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/pkgs/dtos/rest"
 	"github.com/smtdfc/nagare/pkgs/logger"
@@ -27,13 +29,17 @@ func newTestSessionService(t *testing.T) (*SessionService, *bun.DB) {
 	t.Cleanup(func() { _ = db.Close() })
 
 	repo := repositories.NewSessionRepository(db)
-	manager := conversation.NewSessionManager(logger.NewLogger(), repo)
+	providerMgr := modelprovider.NewModelProviderManager(
+		logger.NewLogger(),
+		repositories.NewModelProviderRepository(db),
+	)
+	manager := conversation.NewSessionManager(logger.NewLogger(), repo, providerMgr)
 	return NewSessionService(mappers.NewSessionMapper(), manager), db
 }
 
 func TestNewSessionService(t *testing.T) {
 	mapper := mappers.NewSessionMapper()
-	manager := conversation.NewSessionManager(logger.NewLogger(), nil)
+	manager := conversation.NewSessionManager(logger.NewLogger(), nil, nil)
 	service := NewSessionService(mapper, manager)
 
 	require.NotNil(t, service)
@@ -42,17 +48,23 @@ func TestNewSessionService(t *testing.T) {
 }
 
 func TestSessionService_CreateGetListUpdateDelete(t *testing.T) {
-	service, _ := newTestSessionService(t)
+	service, db := newTestSessionService(t)
 	ctx := context.Background()
 
+	providerRepo := repositories.NewModelProviderRepository(db)
+	first := &domains.ModelProvider{Name: "OpenAI", BaseURL: "https://api.openai.com/v1", Compatible: domains.OpenAI}
+	second := &domains.ModelProvider{Name: "Anthropic", BaseURL: "https://api.anthropic.com/v1", Compatible: domains.OpenAI}
+	require.NoError(t, providerRepo.Create(ctx, first))
+	require.NoError(t, providerRepo.Create(ctx, second))
+
 	created, err := service.CreateSession(ctx, &rest.CreateSessionRequest{
-		Session: rest.SessionCreate{Title: "Chat", CurrentModel: "gpt-4", CurrentProviderID: "provider-1"},
+		Session: rest.SessionCreate{Title: "Chat", CurrentModel: "gpt-4", CurrentProviderID: first.ID},
 	})
 	require.NoError(t, err)
 	require.NotNil(t, created.Session)
 	assert.NotEmpty(t, created.Session.ID)
 	assert.Equal(t, "gpt-4", created.Session.CurrentModel)
-	assert.Equal(t, "provider-1", created.Session.CurrentProviderID)
+	assert.Equal(t, first.ID, created.Session.CurrentProviderID)
 
 	got, err := service.GetSession(ctx, &rest.GetSessionRequest{ID: created.Session.ID})
 	require.NoError(t, err)
@@ -64,12 +76,12 @@ func TestSessionService_CreateGetListUpdateDelete(t *testing.T) {
 
 	updated, err := service.UpdateSession(ctx, &rest.UpdateSessionRequest{
 		ID:      created.Session.ID,
-		Session: rest.SessionUpdate{Title: "Renamed", CurrentModel: "gpt-4o", CurrentProviderID: "provider-2"},
+		Session: rest.SessionUpdate{Title: "Renamed", CurrentModel: "gpt-4o", CurrentProviderID: second.ID},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "Renamed", updated.Session.Title)
 	assert.Equal(t, "gpt-4o", updated.Session.CurrentModel)
-	assert.Equal(t, "provider-2", updated.Session.CurrentProviderID)
+	assert.Equal(t, second.ID, updated.Session.CurrentProviderID)
 
 	deleted, err := service.DeleteSession(ctx, &rest.DeleteSessionRequest{ID: created.Session.ID})
 	require.NoError(t, err)
