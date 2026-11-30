@@ -37,6 +37,7 @@ func RunMigration(db *bun.DB) error {
 	models := []interface{}{
 		(*models.ModelProvider)(nil),
 		(*models.Session)(nil),
+		(*models.Message)(nil),
 	}
 
 	for _, model := range models {

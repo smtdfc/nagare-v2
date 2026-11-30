@@ -77,6 +77,49 @@ func TestRunMigration_CreatesSessionModelColumns(t *testing.T) {
 	assert.Equal(t, 2, count)
 }
 
+func TestRunMigration_AddsSessionColumnsToExistingTable(t *testing.T) {
+	db, err := InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "legacy.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	_, err = db.ExecContext(t.Context(), "DROP TABLE sessions")
+	require.NoError(t, err)
+	_, err = db.ExecContext(t.Context(), "CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT NOT NULL, type INTEGER NOT NULL DEFAULT 0, plugin_id TEXT)")
+	require.NoError(t, err)
+
+	require.NoError(t, RunMigration(db))
+
+	var count int
+	err = db.NewRaw(
+		"SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name IN (?, ?)",
+		"current_model",
+		"current_provider",
+	).Scan(t.Context(), &count)
+	require.NoError(t, err)
+	assert.Equal(t, 2, count)
+
+	_, err = db.ExecContext(t.Context(), "INSERT INTO sessions (id, title) VALUES ('session-1', 'legacy')")
+	require.NoError(t, err)
+}
+
+func TestRunMigration_CreatesMessagesTable(t *testing.T) {
+	db, err := InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "main.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var count int
+	err = db.NewRaw(
+		"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?",
+		"messages",
+	).Scan(t.Context(), &count)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+}
+
 func TestInitDatabase_PathWithSpaces(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "my data", "main.db")
