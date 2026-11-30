@@ -14,6 +14,7 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/database/repositories"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	"github.com/smtdfc/nagare/core/modelprovider"
+	"github.com/smtdfc/nagare/core/settings"
 	"github.com/smtdfc/nagare/core/transport/http/controllers"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/core/transport/http/services"
@@ -44,9 +45,13 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	)
 	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr, conversationMgr)
 	sessionController := controllers.NewSessionController(sessionService)
+	kvRepo := repositories.NewKVRepository(db)
+	settingMgr := settings.NewSettingManager(logger.NewLogger(), kvRepo, manager)
+	settingService := services.NewSettingService(mappers.NewSettingMapper(), settingMgr)
+	settingController := controllers.NewSettingController(settingService)
 	app := fiber.New()
 
-	initializer := NewRouterInitializer(app, controller, sessionController)
+	initializer := NewRouterInitializer(app, controller, sessionController, settingController)
 	require.NotNil(t, initializer)
 
 	body := `{"model_provider":{"name":"OpenAI","base_url":"https://api.openai.com/v1","compatible":"openai","api_key":"secret"}}`
@@ -118,4 +123,26 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	require.NoError(t, json.NewDecoder(deleteResponse.Body).Decode(&deletePayload))
 	assert.Equal(t, true, deletePayload["is_success"])
 	assert.Equal(t, map[string]any{}, deletePayload["data"])
+
+	settingsRequest := httptest.NewRequest(string(rest.UpdateGeneralSettingsMethod), rest.UpdateGeneralSettingsEndpoint, strings.NewReader(`{"general_setting":{"default_chat_model":"gpt-4.1","max_output_token":2048}}`))
+	settingsRequest.Header.Set("Content-Type", "application/json")
+	settingsResponse, err := app.Test(settingsRequest)
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusOK, settingsResponse.StatusCode)
+
+	var settingsPayload struct {
+		Data struct {
+			GeneralSetting struct {
+				DefaultChatModel string `json:"default_chat_model"`
+				MaxOutputToken   int    `json:"max_output_token"`
+			} `json:"general_setting"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.NewDecoder(settingsResponse.Body).Decode(&settingsPayload))
+	assert.Equal(t, "gpt-4.1", settingsPayload.Data.GeneralSetting.DefaultChatModel)
+	assert.Equal(t, 2048, settingsPayload.Data.GeneralSetting.MaxOutputToken)
+
+	getSettingsResponse, err := app.Test(httptest.NewRequest(string(rest.GetGeneralSettingsMethod), rest.GetGeneralSettingsEndpoint, nil))
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusOK, getSettingsResponse.StatusCode)
 }

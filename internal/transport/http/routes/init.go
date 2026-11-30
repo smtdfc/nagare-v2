@@ -15,6 +15,7 @@ func NewRouterInitializer(
 	app *fiber.App,
 	modelProviderController *controllers.ModelProviderController,
 	sessionController *controllers.SessionController,
+	settingController *controllers.SettingController,
 ) *RouteInitializer {
 	utils.RegisterRoute(app, rest.AddModelProviderMethod, rest.AddModelProviderEndpoint, modelProviderController.Add)
 	utils.RegisterRoute(app, rest.ListModelProvidersMethod, rest.ListModelProvidersEndpoint, modelProviderController.List)
@@ -28,5 +29,8 @@ func NewRouterInitializer(
 	utils.RegisterRoute(app, rest.UpdateSessionMethod, rest.UpdateSessionEndpoint, sessionController.Update)
 	utils.RegisterRoute(app, rest.DeleteSessionMethod, rest.DeleteSessionEndpoint, sessionController.Delete)
 	utils.RegisterRoute(app, rest.GetHistoryMethod, rest.GetHistoryEndpoint, sessionController.GetHistory)
+
+	utils.RegisterRoute(app, rest.GetGeneralSettingsMethod, rest.GetGeneralSettingsEndpoint, settingController.GetGeneral)
+	utils.RegisterRoute(app, rest.UpdateGeneralSettingsMethod, rest.UpdateGeneralSettingsEndpoint, settingController.UpdateGeneral)
 	return &RouteInitializer{}
 }
