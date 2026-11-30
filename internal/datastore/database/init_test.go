@@ -120,6 +120,22 @@ func TestRunMigration_CreatesMessagesTable(t *testing.T) {
 	assert.Equal(t, 1, count)
 }
 
+func TestRunMigration_CreatesKVTable(t *testing.T) {
+	db, err := InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "kv.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	var count int
+	err = db.NewRaw(
+		"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?",
+		"kv",
+	).Scan(t.Context(), &count)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+}
+
 func TestInitDatabase_PathWithSpaces(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "my data", "main.db")
