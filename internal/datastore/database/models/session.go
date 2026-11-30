@@ -26,6 +26,8 @@ type Session struct {
 	CurrentProviderID string         `bun:"current_provider,nullzero,type:uuid"`
 	CurrentProvider   *ModelProvider `bun:"rel:belongs-to,join:current_provider=id"`
 
+	Messages []*Message `bun:"rel:has-many,join:id=session"`
+
 	CreatedAt time.Time `bun:",nullzero,notnull,default:current_timestamp"`
 	UpdatedAt time.Time `bun:",nullzero,notnull,default:current_timestamp"`
 }

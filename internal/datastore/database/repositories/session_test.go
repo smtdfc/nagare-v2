@@ -10,6 +10,7 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/database/models"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	"github.com/smtdfc/nagare/core/domains"
+	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/uptrace/bun"
@@ -82,6 +83,42 @@ func TestSessionRepository_ListByType(t *testing.T) {
 	all, err := repo.ListByType(ctx, "")
 	require.NoError(t, err)
 	assert.Len(t, all, 3)
+}
+
+func TestSessionRepository_GetByIDWithMessages_CursorAndType(t *testing.T) {
+	sessionRepo, db := newSessionTestRepository(t)
+	ctx := context.Background()
+	user := &domains.Session{Title: "User", Type: domains.UserSession}
+	plugin := &domains.Session{Title: "Plugin", Type: domains.PluginSession}
+	require.NoError(t, sessionRepo.Create(ctx, user))
+	require.NoError(t, sessionRepo.Create(ctx, plugin))
+
+	messageRepo := NewMessageRepository(db)
+	messages := []message.Message{
+		message.NewTextMessage("first", message.User),
+		message.NewTextMessage("second", message.Agent),
+		message.NewTextMessage("third", message.User),
+	}
+	require.NoError(t, messageRepo.CreateBatch(ctx, user.ID, messages))
+
+	gotSession, gotMessages, err := sessionRepo.GetByIDWithMessages(ctx, user.ID, nil, domains.UserSession)
+	require.NoError(t, err)
+	assert.Equal(t, user.ID, gotSession.ID)
+	require.Len(t, gotMessages, 3)
+	assert.Equal(t, "first", gotMessages[0].(*message.TextMessage).Content)
+
+	cursor := messages[0].GetID()
+	_, afterCursor, err := sessionRepo.GetByIDWithMessages(ctx, user.ID, &cursor, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, afterCursor, 2)
+	assert.Equal(t, "second", afterCursor[0].(*message.TextMessage).Content)
+
+	_, _, err = sessionRepo.GetByIDWithMessages(ctx, user.ID, nil, domains.PluginSession)
+	assert.ErrorIs(t, err, sql.ErrNoRows)
+
+	invalidCursor := "missing-message"
+	_, _, err = sessionRepo.GetByIDWithMessages(ctx, user.ID, &invalidCursor, domains.UserSession)
+	assert.ErrorIs(t, err, ErrMessageCursorNotFound)
 }
 
 func TestSessionRepository_MapTypes(t *testing.T) {

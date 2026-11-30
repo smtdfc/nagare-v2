@@ -3,17 +3,21 @@ package repositories
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/smtdfc/nagare/core/datastore/database/models"
 	"github.com/smtdfc/nagare/core/domains"
+	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/uptrace/bun"
 )
 
 type SessionRepository struct {
 	db *bun.DB
 }
+
+var ErrMessageCursorNotFound = errors.New("message cursor not found")
 
 func (m *SessionRepository) mapTypeToModel(sessionType domains.SessionType) models.SessionType {
 	switch sessionType {
@@ -82,6 +86,49 @@ func (m *SessionRepository) GetByID(ctx context.Context, id string) (*domains.Se
 	}
 
 	return m.mapToDomain(&model), nil
+}
+
+func (m *SessionRepository) GetByIDWithMessages(
+	ctx context.Context,
+	id string,
+	cursor *string,
+	sessionType domains.SessionType,
+) (*domains.Session, []message.Message, error) {
+	var model models.Session
+	query := m.db.NewSelect().Model(&model).
+		Relation("Messages", func(q *bun.SelectQuery) *bun.SelectQuery {
+			return q.OrderExpr("created_at ASC")
+		}).
+		Where("id = ?", id)
+	if sessionType != "" {
+		query = query.Where("type = ?", m.mapTypeToModel(sessionType))
+	}
+
+	err := query.Scan(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	rows := model.Messages
+	if cursor != nil {
+		index := -1
+		for i, row := range rows {
+			if row.ID == *cursor {
+				index = i
+				break
+			}
+		}
+		if index == -1 {
+			return nil, nil, ErrMessageCursorNotFound
+		}
+		rows = rows[index+1:]
+	}
+
+	messages, err := DecodeMessages(rows)
+	if err != nil {
+		return nil, nil, err
+	}
+	return m.mapToDomain(&model), messages, nil
 }
 
 func (m *SessionRepository) ListByType(ctx context.Context, sessionType domains.SessionType) ([]*domains.Session, error) {
