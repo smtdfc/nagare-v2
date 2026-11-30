@@ -71,6 +71,23 @@ func (m *SessionController) Delete(ctx fiber.Ctx) error {
 	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
 }
 
+func (m *SessionController) GetHistory(ctx fiber.Ctx) error {
+	var cursor *string
+	if value := ctx.Query("cursor"); value != "" {
+		cursor = &value
+	}
+
+	response, err := m.sessionService.GetHistory(ctx.Context(), &rest.GetHistoryRequest{
+		ID:     ctx.Params("id"),
+		Cursor: cursor,
+	})
+	if err != nil {
+		return err
+	}
+
+	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
+}
+
 // @Injectable
 func NewSessionController(sessionService *services.SessionService) *SessionController {
 	return &SessionController{sessionService: sessionService}

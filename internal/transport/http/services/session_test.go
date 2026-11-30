@@ -15,6 +15,7 @@ import (
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/pkgs/dtos/rest"
 	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/uptrace/bun"
@@ -34,13 +35,18 @@ func newTestSessionService(t *testing.T) (*SessionService, *bun.DB) {
 		repositories.NewModelProviderRepository(db),
 	)
 	manager := conversation.NewSessionManager(logger.NewLogger(), repo, providerMgr)
-	return NewSessionService(mappers.NewSessionMapper(), manager), db
+	conversationMgr := conversation.NewConversationManager(
+		logger.NewLogger(),
+		repositories.NewMessageRepository(db),
+		manager,
+	)
+	return NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr), db
 }
 
 func TestNewSessionService(t *testing.T) {
 	mapper := mappers.NewSessionMapper()
 	manager := conversation.NewSessionManager(logger.NewLogger(), nil, nil)
-	service := NewSessionService(mapper, manager)
+	service := NewSessionService(mapper, manager, nil)
 
 	require.NotNil(t, service)
 	assert.Same(t, mapper, service.sessionMapper)
@@ -89,6 +95,49 @@ func TestSessionService_CreateGetListUpdateDelete(t *testing.T) {
 	assert.Equal(t, &rest.DeleteSessionResponse{}, deleted)
 
 	_, err = service.GetSession(ctx, &rest.GetSessionRequest{ID: created.Session.ID})
+	assert.Equal(t, apperrors.ErrSessionNotFound, err)
+}
+
+func TestSessionService_GetHistory_WithCursor(t *testing.T) {
+	service, db := newTestSessionService(t)
+	ctx := context.Background()
+	created, err := service.CreateSession(ctx, &rest.CreateSessionRequest{Session: rest.SessionCreate{Title: "Chat"}})
+	require.NoError(t, err)
+	messages := []message.Message{
+		message.NewTextMessage("first", message.User),
+		message.NewTextMessage("second", message.Agent),
+	}
+	require.NoError(t, repositories.NewMessageRepository(db).CreateBatch(ctx, created.Session.ID, messages))
+
+	cursor := messages[0].GetID()
+	response, err := service.GetHistory(ctx, &rest.GetHistoryRequest{ID: created.Session.ID, Cursor: &cursor})
+
+	require.NoError(t, err)
+	require.NotNil(t, response.Conversation)
+	assert.Equal(t, created.Session.ID, response.Conversation.Session.ID)
+	require.Len(t, response.Conversation.Messages, 1)
+	assert.Equal(t, "second", response.Conversation.Messages[0].(*message.TextMessage).Content)
+
+	emptyCursor := ""
+	response, err = service.GetHistory(ctx, &rest.GetHistoryRequest{ID: created.Session.ID, Cursor: &emptyCursor})
+	require.NoError(t, err)
+	assert.Len(t, response.Conversation.Messages, 2)
+}
+
+func TestSessionService_GetHistory_BadRequestAndMissingSession(t *testing.T) {
+	service, _ := newTestSessionService(t)
+	ctx := context.Background()
+
+	response, err := service.GetHistory(ctx, nil)
+	assert.Nil(t, response)
+	assert.Equal(t, apperrors.ErrBadRequest, err)
+
+	response, err = service.GetHistory(ctx, &rest.GetHistoryRequest{})
+	assert.Nil(t, response)
+	assert.Equal(t, apperrors.ErrBadRequest, err)
+
+	response, err = service.GetHistory(ctx, &rest.GetHistoryRequest{ID: "missing"})
+	assert.Nil(t, response)
 	assert.Equal(t, apperrors.ErrSessionNotFound, err)
 }
 

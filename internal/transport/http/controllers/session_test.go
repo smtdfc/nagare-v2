@@ -18,6 +18,7 @@ import (
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/core/transport/http/services"
 	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/uptrace/bun"
@@ -37,12 +38,17 @@ func newTestSessionController(t *testing.T) (*SessionController, *bun.DB) {
 		repositories.NewModelProviderRepository(db),
 	)
 	manager := conversation.NewSessionManager(logger.NewLogger(), repo, providerMgr)
-	service := services.NewSessionService(mappers.NewSessionMapper(), manager)
+	conversationMgr := conversation.NewConversationManager(
+		logger.NewLogger(),
+		repositories.NewMessageRepository(db),
+		manager,
+	)
+	service := services.NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr)
 	return NewSessionController(service), db
 }
 
 func TestNewSessionController(t *testing.T) {
-	service := services.NewSessionService(mappers.NewSessionMapper(), nil)
+	service := services.NewSessionService(mappers.NewSessionMapper(), nil, nil)
 	controller := NewSessionController(service)
 
 	require.NotNil(t, controller)
@@ -106,6 +112,43 @@ func TestSessionController_CreateGetUpdateDelete(t *testing.T) {
 	getDeletedResponse, err := app.Test(httptest.NewRequest("GET", "/sessions/"+id, nil))
 	require.NoError(t, err)
 	assert.NotEqual(t, fiber.StatusOK, getDeletedResponse.StatusCode)
+}
+
+func TestSessionController_GetHistory_Cursor(t *testing.T) {
+	controller, db := newTestSessionController(t)
+	ctx := t.Context()
+	session := &domains.Session{Title: "Chat", Type: domains.UserSession}
+	require.NoError(t, repositories.NewSessionRepository(db).Create(ctx, session))
+	messages := []message.Message{
+		message.NewTextMessage("first", message.User),
+		message.NewTextMessage("second", message.Agent),
+	}
+	require.NoError(t, repositories.NewMessageRepository(db).CreateBatch(ctx, session.ID, messages))
+
+	app := fiber.New()
+	app.Get("/sessions/:id/history", controller.GetHistory)
+	request := httptest.NewRequest("GET", "/sessions/"+session.ID+"/history?cursor="+messages[0].GetID(), nil)
+	response, err := app.Test(request)
+
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusOK, response.StatusCode)
+
+	var payload struct {
+		Data struct {
+			Conversation struct {
+				Session struct {
+					ID string `json:"id"`
+				} `json:"session"`
+				Messages []struct {
+					Content string `json:"Content"`
+				} `json:"messages"`
+			} `json:"conversation"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.NewDecoder(response.Body).Decode(&payload))
+	assert.Equal(t, session.ID, payload.Data.Conversation.Session.ID)
+	require.Len(t, payload.Data.Conversation.Messages, 1)
+	assert.Equal(t, "second", payload.Data.Conversation.Messages[0].Content)
 }
 
 func TestSessionController_List(t *testing.T) {

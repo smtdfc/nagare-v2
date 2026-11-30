@@ -10,8 +10,9 @@ import (
 )
 
 type SessionService struct {
-	sessionMapper *mappers.SessionMapper
-	sessionMgr    *conversation.SessionManager
+	sessionMapper   *mappers.SessionMapper
+	sessionMgr      *conversation.SessionManager
+	conversationMgr *conversation.ConversationManager
 }
 
 func (m *SessionService) CreateSession(ctx context.Context, request *rest.CreateSessionRequest) (*rest.CreateSessionResponse, error) {
@@ -86,10 +87,33 @@ func (m *SessionService) DeleteSession(ctx context.Context, request *rest.Delete
 	return &rest.DeleteSessionResponse{}, nil
 }
 
+func (m *SessionService) GetHistory(ctx context.Context, request *rest.GetHistoryRequest) (*rest.GetHistoryResponse, error) {
+	if request == nil || request.ID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+	if m.conversationMgr == nil {
+		return nil, apperrors.ErrGetSessionFailed
+	}
+
+	data, err := m.conversationMgr.GetUserHistory(ctx, request.ID, request.Cursor)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.GetHistoryResponse{
+		Conversation: m.sessionMapper.ToConversationDto(data),
+	}, nil
+}
+
 // @Injectable
-func NewSessionService(sessionMapper *mappers.SessionMapper, sessionMgr *conversation.SessionManager) *SessionService {
+func NewSessionService(
+	sessionMapper *mappers.SessionMapper,
+	sessionMgr *conversation.SessionManager,
+	conversationMgr *conversation.ConversationManager,
+) *SessionService {
 	return &SessionService{
-		sessionMapper: sessionMapper,
-		sessionMgr:    sessionMgr,
+		sessionMapper:   sessionMapper,
+		sessionMgr:      sessionMgr,
+		conversationMgr: conversationMgr,
 	}
 }

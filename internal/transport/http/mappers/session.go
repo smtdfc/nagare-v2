@@ -22,6 +22,17 @@ func (m *SessionMapper) ToDto(entity *domains.Session) *rest.Session {
 	}
 }
 
+func (m *SessionMapper) ToConversationDto(entity *domains.Conversation) *rest.Conversation {
+	if entity == nil {
+		return nil
+	}
+
+	return &rest.Conversation{
+		Session:  m.ToDto(entity.Session),
+		Messages: entity.Messages,
+	}
+}
+
 func (m *SessionMapper) ToDtoList(entities []*domains.Session) []*rest.Session {
 	if entities == nil {
 		return nil

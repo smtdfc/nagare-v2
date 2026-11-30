@@ -5,6 +5,7 @@ import (
 
 	"github.com/smtdfc/nagare/core/domains"
 	"github.com/smtdfc/nagare/pkgs/dtos/rest"
+	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -30,6 +31,22 @@ func TestSessionMapper_Nil(t *testing.T) {
 	assert.Nil(t, mapper.ToDtoList(nil))
 	assert.Nil(t, mapper.ToDomainFromCreateDto(nil))
 	assert.Nil(t, mapper.ToDomainFromUpdateDto(nil))
+}
+
+func TestSessionMapper_ToConversationDto(t *testing.T) {
+	mapper := NewSessionMapper()
+	entity := &domains.Conversation{
+		Session:  &domains.Session{ID: "session-1", Title: "Chat", Type: domains.UserSession},
+		Messages: []message.Message{message.NewTextMessage("hello", message.User)},
+	}
+
+	got := mapper.ToConversationDto(entity)
+
+	require.NotNil(t, got)
+	assert.Equal(t, "session-1", got.Session.ID)
+	require.Len(t, got.Messages, 1)
+	assert.Equal(t, "hello", got.Messages[0].(*message.TextMessage).Content)
+	assert.Nil(t, mapper.ToConversationDto(nil))
 }
 
 func TestSessionMapper_ListAndCreateUpdate(t *testing.T) {

@@ -19,6 +19,7 @@ import (
 	"github.com/smtdfc/nagare/core/transport/http/services"
 	"github.com/smtdfc/nagare/pkgs/dtos/rest"
 	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -36,7 +37,12 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	controller := controllers.NewModelProviderController(service)
 	sessionRepo := repositories.NewSessionRepository(db)
 	sessionMgr := conversation.NewSessionManager(logger.NewLogger(), sessionRepo, manager)
-	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr)
+	conversationMgr := conversation.NewConversationManager(
+		logger.NewLogger(),
+		repositories.NewMessageRepository(db),
+		sessionMgr,
+	)
+	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr, conversationMgr)
 	sessionController := controllers.NewSessionController(sessionService)
 	app := fiber.New()
 
@@ -81,6 +87,27 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	require.NoError(t, json.NewDecoder(createSessionResponse.Body).Decode(&sessionPayload))
 	id := sessionPayload.Data.Session.ID
 	require.NotEmpty(t, id)
+
+	messages := []message.Message{
+		message.NewTextMessage("first", message.User),
+		message.NewTextMessage("second", message.Agent),
+	}
+	require.NoError(t, repositories.NewMessageRepository(db).CreateBatch(t.Context(), id, messages))
+	historyURL := fmt.Sprintf("%s?cursor=%s", "/api/v1/sessions/"+id+"/history", messages[0].GetID())
+	historyResponse, err := app.Test(httptest.NewRequest(string(rest.GetHistoryMethod), historyURL, nil))
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusOK, historyResponse.StatusCode)
+
+	var historyPayload struct {
+		Data struct {
+			Conversation struct {
+				Messages []map[string]any `json:"messages"`
+			} `json:"conversation"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.NewDecoder(historyResponse.Body).Decode(&historyPayload))
+	require.Len(t, historyPayload.Data.Conversation.Messages, 1)
+	assert.Equal(t, "second", historyPayload.Data.Conversation.Messages[0]["Content"])
 
 	deleteRequest := httptest.NewRequest(string(rest.DeleteSessionMethod), "/api/v1/sessions/"+id, nil)
 	deleteResponse, err := app.Test(deleteRequest)
