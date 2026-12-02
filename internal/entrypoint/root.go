@@ -8,6 +8,7 @@ import (
 	"github.com/smtdfc/nagare/core/conversation"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	"github.com/smtdfc/nagare/core/transport"
+	ws "github.com/smtdfc/nagare/core/transport/websocket"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/uptrace/bun"
 )
@@ -16,6 +17,7 @@ type Entrypoint struct {
 	gateway            *transport.Gateway
 	dataDirInitializer *filesystem.DataDirInitializer
 	conversationWorker *conversation.Worker
+	websocketWorker    *ws.WebsocketWorker
 	db                 *bun.DB
 
 	Logger *logger.Logger
@@ -33,6 +35,9 @@ func (e *Entrypoint) Start() error {
 
 	e.Logger.Info("Starting conversation worker")
 	e.conversationWorker.Do()
+
+	e.Logger.Info("Starting websocket worker")
+	e.websocketWorker.Do()
 
 	e.Logger.Info("Starting gateway")
 	e.gateway.Start()
@@ -54,12 +59,13 @@ func (e *Entrypoint) Shutdown() error {
 
 // @Injectable
 // @Root
-func Run(dataDirInitializer *filesystem.DataDirInitializer, db *bun.DB, logger *logger.Logger, gateway *transport.Gateway, conversationWorker *conversation.Worker) *Entrypoint {
+func Run(dataDirInitializer *filesystem.DataDirInitializer, websocketWorker *ws.WebsocketWorker, db *bun.DB, logger *logger.Logger, gateway *transport.Gateway, conversationWorker *conversation.Worker) *Entrypoint {
 	return &Entrypoint{
 		dataDirInitializer: dataDirInitializer,
 		db:                 db,
 		Logger:             logger,
 		gateway:            gateway,
 		conversationWorker: conversationWorker,
+		websocketWorker:    websocketWorker,
 	}
 }

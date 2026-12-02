@@ -12,6 +12,9 @@ import (
 	"github.com/smtdfc/nagare/core/queues"
 	"github.com/smtdfc/nagare/core/transport"
 	httptransport "github.com/smtdfc/nagare/core/transport/http"
+	"github.com/smtdfc/nagare/core/transport/http/controllers"
+	"github.com/smtdfc/nagare/core/transport/http/routes"
+	ws "github.com/smtdfc/nagare/core/transport/websocket"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -36,11 +39,17 @@ func newTestEntrypoint(t *testing.T) *Entrypoint {
 		httptransport.ProvideFiberApp(config),
 		config,
 		log,
-		nil,
+		routes.NewRouterInitializer(
+			controllers.NewModelProviderController(nil),
+			controllers.NewSessionController(nil),
+			controllers.NewSettingController(nil),
+		),
 	)
-	gateway := transport.NewGateway(server)
-	worker := conversation.NewWorker(log, nil, nil, nil, nil, nil, nil, queues.NewConversationMessageQueue())
-	entry := Run(initializer, db, log, gateway, worker)
+	gateway := transport.NewGateway(server, nil)
+	conversationQueue := queues.NewConversationMessageQueue()
+	worker := conversation.NewWorker(log, nil, nil, nil, nil, nil, nil, conversationQueue)
+	websocketWorker := ws.NewWebsocketWorker(conversationQueue, nil, log)
+	entry := Run(initializer, websocketWorker, db, log, gateway, worker)
 	require.NotNil(t, entry)
 	return entry
 }
@@ -53,6 +62,7 @@ func TestRun(t *testing.T) {
 	assert.NotNil(t, entry.Logger)
 	assert.NotNil(t, entry.gateway)
 	assert.NotNil(t, entry.conversationWorker)
+	assert.NotNil(t, entry.websocketWorker)
 }
 
 func TestShutdown_ClosesDatabase(t *testing.T) {
