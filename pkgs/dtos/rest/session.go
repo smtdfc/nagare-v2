@@ -50,7 +50,7 @@ const (
 )
 
 type GetSessionRequest struct {
-	ID string `json:"id"`
+	ID string `json:"-"`
 }
 
 type GetSessionResponse struct {
@@ -74,7 +74,7 @@ const (
 )
 
 type UpdateSessionRequest struct {
-	ID      string        `json:"id"`
+	ID      string        `json:"-"`
 	Session SessionUpdate `json:"session"`
 }
 
@@ -106,7 +106,7 @@ type InputMessage struct {
 }
 
 type SendMessageRequest struct {
-	ID      string
+	ID      string       `json:"-"`
 	Message InputMessage `json:"message"`
 }
 

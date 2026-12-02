@@ -36,6 +36,22 @@ func TestCreateSessionRequestJSON(t *testing.T) {
 	assert.JSONEq(t, `{"session":{"title":"Chat","current_model":"gpt-4","current_provider_id":"provider-1"}}`, string(payload))
 }
 
+func TestSendMessageJSON(t *testing.T) {
+	request := &SendMessageRequest{Message: InputMessage{Text: "hello"}}
+	payload, err := json.Marshal(request)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"message":{"text":"hello"}}`, string(payload))
+
+	responsePayload, err := json.Marshal(&SendMessageResponse{InvokeID: "invoke-1"})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"invoke_id":"invoke-1"}`, string(responsePayload))
+}
+
+func TestSendMessageEndpointConstants(t *testing.T) {
+	assert.Equal(t, "/api/v1/sessions/:id/send", SendMessageEndpoint)
+	assert.Equal(t, POST, SendMessageMethod)
+}
+
 func TestDeleteSessionResponseJSON(t *testing.T) {
 	payload, err := json.Marshal(&ApiResponse[DeleteSessionResponse]{
 		IsSuccess: true,
