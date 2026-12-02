@@ -12,7 +12,7 @@ import (
 	"github.com/openai/openai-go/v3/responses"
 	errors "github.com/smtdfc/nagare/core/errors"
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
-	modelprovider "github.com/smtdfc/nagare/core/modelprovider"
+
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 )
@@ -75,8 +75,8 @@ func (o *OpenAIAdapter) toProviderMessage(msg message.Message) (responses.Respon
 	return responses.ResponseInputItemUnionParam{}, nil
 }
 
-// Invoke implements [modelprovider.Adapter].
-func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, config *modelprovider.InvokeConfig) (messageutils.MessageChannel, error) {
+// Invoke implements [  Adapter].
+func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, config *InvokeConfig) (messageutils.MessageChannel, error) {
 	outputChannel := make(chan message.Message)
 	messages := make([]responses.ResponseInputItemUnionParam, 0, len(inputs))
 	for _, msg := range inputs {

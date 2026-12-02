@@ -9,7 +9,7 @@ import (
 
 	"github.com/openai/openai-go/v3/responses"
 	errors "github.com/smtdfc/nagare/core/errors"
-	modelprovider "github.com/smtdfc/nagare/core/modelprovider"
+
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
@@ -87,7 +87,7 @@ func TestOpenAIAdapter_Invoke_StreamsEvents(t *testing.T) {
 	channel, err := adp.Invoke(
 		context.Background(),
 		[]message.Message{message.NewTextMessage("question", message.User)},
-		&modelprovider.InvokeConfig{Model: "test-model"},
+		&InvokeConfig{Model: "test-model"},
 	)
 	require.NoError(t, err)
 	require.NotNil(t, channel)
@@ -121,7 +121,7 @@ func TestOpenAIAdapter_Invoke_ResponseFailedEvent(t *testing.T) {
 	channel, err := adp.Invoke(
 		context.Background(),
 		nil,
-		&modelprovider.InvokeConfig{Model: "test-model"},
+		&InvokeConfig{Model: "test-model"},
 	)
 	require.NoError(t, err)
 
@@ -146,7 +146,7 @@ func TestOpenAIAdapter_Invoke_NotFoundError(t *testing.T) {
 	channel, err := adp.Invoke(
 		context.Background(),
 		nil,
-		&modelprovider.InvokeConfig{Model: "missing-model"},
+		&InvokeConfig{Model: "missing-model"},
 	)
 	require.NoError(t, err)
 
