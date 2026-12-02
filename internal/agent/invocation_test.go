@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"testing"
+	"time"
 
 	errors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/execution"
@@ -38,6 +39,8 @@ func TestAgent_Invoke_StreamsUntilDone(t *testing.T) {
 		},
 	}
 	agent := NewAgent(logger.NewLogger()).WithState(state)
+	completed := make(chan struct{}, 1)
+	agent.OnComplete = func() { completed <- struct{}{} }
 	inputs := []message.Message{message.NewTextMessage("question", message.User)}
 
 	channel, err := agent.Invoke(
@@ -62,4 +65,10 @@ func TestAgent_Invoke_StreamsUntilDone(t *testing.T) {
 	assert.Len(t, state.Capture(), 2, "input and assistant text must be kept in state")
 	require.Len(t, adapter.CallInputs(), 1)
 	assert.Len(t, adapter.CallInputs()[0], 1)
+
+	select {
+	case <-completed:
+	case <-time.After(time.Second):
+		t.Fatal("completion callback was not called")
+	}
 }

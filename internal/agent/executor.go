@@ -7,7 +7,7 @@ import (
 	errors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/execution"
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
-	modelprovider "github.com/smtdfc/nagare/core/modelprovider"
+	modelprovider "github.com/smtdfc/nagare/core/modelprovider/adapters"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 )

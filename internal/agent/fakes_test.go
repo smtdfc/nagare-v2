@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
-	modelprovider "github.com/smtdfc/nagare/core/modelprovider"
+	"github.com/smtdfc/nagare/core/modelprovider/adapters"
 	"github.com/smtdfc/nagare/pkgs/message"
 )
 
@@ -19,7 +19,7 @@ type fakeAdapter struct {
 	err   error
 }
 
-func (f *fakeAdapter) Invoke(ctx context.Context, inputs []message.Message, config *modelprovider.InvokeConfig) (messageutils.MessageChannel, error) {
+func (f *fakeAdapter) Invoke(ctx context.Context, inputs []message.Message, config *adapters.InvokeConfig) (messageutils.MessageChannel, error) {
 	f.mu.Lock()
 	if f.err != nil {
 		err := f.err

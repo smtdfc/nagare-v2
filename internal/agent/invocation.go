@@ -4,7 +4,7 @@ import (
 	errors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/execution"
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
-	modelprovider "github.com/smtdfc/nagare/core/modelprovider"
+	"github.com/smtdfc/nagare/core/modelprovider/adapters"
 	"github.com/smtdfc/nagare/pkgs/message"
 )
 
@@ -12,7 +12,7 @@ type InvokeConfig struct {
 	Model string
 }
 
-func (a *Agent) Invoke(ctx *execution.Context, adapter modelprovider.Adapter, inputs []message.Message, config *InvokeConfig) (messageutils.MessageChannel, error) {
+func (a *Agent) Invoke(ctx *execution.Context, adapter adapters.Adapter, inputs []message.Message, config *InvokeConfig) (messageutils.MessageChannel, error) {
 	if a.State == nil {
 		return nil, errors.ErrAgentStateEmpty
 	}
@@ -32,6 +32,10 @@ func (a *Agent) Invoke(ctx *execution.Context, adapter modelprovider.Adapter, in
 			Start()
 		if err != nil {
 			a.logger.Error("agent execution failed", "error", err)
+		}
+
+		if callback := a.completionCallback(); callback != nil {
+			callback()
 		}
 	}()
 

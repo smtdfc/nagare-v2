@@ -9,7 +9,7 @@ import (
 
 	"github.com/smtdfc/nagare/core/execution"
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
-	modelprovider "github.com/smtdfc/nagare/core/modelprovider"
+	"github.com/smtdfc/nagare/core/modelprovider/adapters"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
@@ -20,7 +20,7 @@ type testingAdapter struct {
 	testTypes []string
 }
 
-func (t testingAdapter) Invoke(ctx context.Context, inputs []message.Message, config *modelprovider.InvokeConfig) (messageutils.MessageChannel, error) {
+func (t testingAdapter) Invoke(ctx context.Context, inputs []message.Message, config *adapters.InvokeConfig) (messageutils.MessageChannel, error) {
 	channel := make(messageutils.MessageChannel)
 
 	go func() {

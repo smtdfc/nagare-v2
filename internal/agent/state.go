@@ -1,8 +1,6 @@
 package agent
 
 import (
-	"fmt"
-
 	"github.com/smtdfc/nagare/pkgs/message"
 )
 
@@ -14,7 +12,6 @@ type State struct {
 }
 
 func (s *State) AppendMessages(inputs []message.Message) {
-	fmt.Println("Append", inputs)
 	s.PendingMessage = append(s.PendingMessage, inputs...)
 }
 
