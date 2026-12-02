@@ -3,6 +3,8 @@
         "apperrors",
         "dtos",
         "eventbus",
+        "fiberlogger",
+        "fiberrecover",
         "gofiber",
         "internaleventbus",
         "libeventbus",
@@ -13,6 +15,7 @@
         "sqldb",
         "sqlitedialect",
         "sqliteshim",
+        "stdhttp",
         "uptrace",
         "VARCHAR"
     ]
