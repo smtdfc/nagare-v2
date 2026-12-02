@@ -88,6 +88,21 @@ func (m *SessionController) GetHistory(ctx fiber.Ctx) error {
 	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
 }
 
+func (m *SessionController) SendMessage(ctx fiber.Ctx) error {
+	request, err := utils.ParseBody[rest.SendMessageRequest](ctx)
+	if err != nil {
+		return err
+	}
+	request.ID = ctx.Params("id")
+
+	response, err := m.sessionService.SendMessage(ctx.Context(), request)
+	if err != nil {
+		return err
+	}
+
+	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
+}
+
 // @Injectable
 func NewSessionController(sessionService *services.SessionService) *SessionController {
 	return &SessionController{sessionService: sessionService}

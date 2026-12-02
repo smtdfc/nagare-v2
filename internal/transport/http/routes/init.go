@@ -29,6 +29,7 @@ func NewRouterInitializer(
 	utils.RegisterRoute(app, rest.UpdateSessionMethod, rest.UpdateSessionEndpoint, sessionController.Update)
 	utils.RegisterRoute(app, rest.DeleteSessionMethod, rest.DeleteSessionEndpoint, sessionController.Delete)
 	utils.RegisterRoute(app, rest.GetHistoryMethod, rest.GetHistoryEndpoint, sessionController.GetHistory)
+	utils.RegisterRoute(app, rest.SendMessageMethod, rest.SendMessageEndpoint, sessionController.SendMessage)
 
 	utils.RegisterRoute(app, rest.GetGeneralSettingsMethod, rest.GetGeneralSettingsEndpoint, settingController.GetGeneral)
 	utils.RegisterRoute(app, rest.UpdateGeneralSettingsMethod, rest.UpdateGeneralSettingsEndpoint, settingController.UpdateGeneral)

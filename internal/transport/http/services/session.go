@@ -3,16 +3,20 @@ package services
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/smtdfc/nagare/core/conversation"
 	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/eventbus"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/pkgs/dtos/rest"
+	"github.com/smtdfc/nagare/pkgs/message"
 )
 
 type SessionService struct {
 	sessionMapper   *mappers.SessionMapper
 	sessionMgr      *conversation.SessionManager
 	conversationMgr *conversation.ConversationManager
+	eventBus        *eventbus.EventBus
 }
 
 func (m *SessionService) CreateSession(ctx context.Context, request *rest.CreateSessionRequest) (*rest.CreateSessionResponse, error) {
@@ -105,15 +109,52 @@ func (m *SessionService) GetHistory(ctx context.Context, request *rest.GetHistor
 	}, nil
 }
 
+func (m *SessionService) SendMessage(ctx context.Context, request *rest.SendMessageRequest) (*rest.SendMessageResponse, error) {
+	if request == nil || request.ID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	data, err := m.sessionMgr.GetUserSession(ctx, request.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	invokeID := uuid.NewString()
+	payload := eventbus.Payload{
+		Data: eventbus.SendConversationMessage{
+			InvokeID:  invokeID,
+			SessionID: data.ID,
+			Role:      eventbus.ConversationRoleUser,
+			Message: []message.Message{
+				message.NewTextMessage(
+					request.Message.Text,
+					message.User,
+				),
+			},
+		},
+	}
+
+	err = m.eventBus.Publish(eventbus.SendConversationMessageEvent, payload)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.SendMessageResponse{
+		InvokeID: invokeID,
+	}, nil
+}
+
 // @Injectable
 func NewSessionService(
 	sessionMapper *mappers.SessionMapper,
 	sessionMgr *conversation.SessionManager,
 	conversationMgr *conversation.ConversationManager,
+	eventBus *eventbus.EventBus,
 ) *SessionService {
 	return &SessionService{
 		sessionMapper:   sessionMapper,
 		sessionMgr:      sessionMgr,
 		conversationMgr: conversationMgr,
+		eventBus:        eventBus,
 	}
 }
