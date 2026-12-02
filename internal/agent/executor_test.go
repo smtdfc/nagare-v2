@@ -20,6 +20,10 @@ type testingAdapter struct {
 	testTypes []string
 }
 
+func (t testingAdapter) GetModels(context.Context) ([]string, error) {
+	return nil, nil
+}
+
 func (t testingAdapter) Invoke(ctx context.Context, inputs []message.Message, config *adapters.InvokeConfig) (messageutils.MessageChannel, error) {
 	channel := make(messageutils.MessageChannel)
 
