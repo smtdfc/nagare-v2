@@ -22,6 +22,21 @@ type OpenAIAdapter struct {
 	client *openai.Client
 }
 
+// GetModels implements [Adapter].
+func (o *OpenAIAdapter) GetModels(ctx context.Context) ([]string, error) {
+	res, err := o.client.Models.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]string, 0, len(res.Data))
+	for _, model := range res.Data {
+		result = append(result, model.ID)
+	}
+
+	return result, nil
+}
+
 func (o *OpenAIAdapter) toProviderMessage(msg message.Message) (responses.ResponseInputItemUnionParam, error) {
 	switch t := msg.(type) {
 	case *message.TextMessage:

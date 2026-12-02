@@ -13,4 +13,5 @@ type InvokeConfig struct {
 
 type Adapter interface {
 	Invoke(ctx context.Context, inputs []message.Message, config *InvokeConfig) (messageutils.MessageChannel, error)
+	GetModels(ctx context.Context) ([]string, error)
 }

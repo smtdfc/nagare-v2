@@ -107,6 +107,15 @@ func (m *Manager) GetAdapter(ctx context.Context, id string) (adapters.Adapter, 
 	return nil, nil
 }
 
+func (m *Manager) GetModels(ctx context.Context, id string) ([]string, error) {
+	adapter, err := m.GetAdapter(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	return adapter.GetModels(ctx)
+}
+
 // @Injectable
 func NewModelProviderManager(logger *logger.Logger, modelProviderRepo *repositories.ModelProviderRepository) *Manager {
 	return &Manager{
