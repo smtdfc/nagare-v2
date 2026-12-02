@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/smtdfc/nagare/core/configuration"
+	"github.com/smtdfc/nagare/core/conversation"
 	"github.com/smtdfc/nagare/core/datastore/database"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	"github.com/smtdfc/nagare/core/queues"
 	"github.com/smtdfc/nagare/core/transport"
 	httptransport "github.com/smtdfc/nagare/core/transport/http"
 	"github.com/smtdfc/nagare/pkgs/logger"
@@ -37,7 +39,8 @@ func newTestEntrypoint(t *testing.T) *Entrypoint {
 		nil,
 	)
 	gateway := transport.NewGateway(server)
-	entry := Run(initializer, db, log, gateway)
+	worker := conversation.NewWorker(log, nil, nil, nil, nil, nil, nil, queues.NewConversationMessageQueue())
+	entry := Run(initializer, db, log, gateway, worker)
 	require.NotNil(t, entry)
 	return entry
 }
@@ -49,6 +52,7 @@ func TestRun(t *testing.T) {
 	assert.NotNil(t, entry.db)
 	assert.NotNil(t, entry.Logger)
 	assert.NotNil(t, entry.gateway)
+	assert.NotNil(t, entry.conversationWorker)
 }
 
 func TestShutdown_ClosesDatabase(t *testing.T) {

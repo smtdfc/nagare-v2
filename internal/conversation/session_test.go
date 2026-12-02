@@ -3,6 +3,7 @@ package conversation
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/uptrace/bun"
@@ -165,4 +167,35 @@ func TestSessionManager_MissingDatabaseMapsErrors(t *testing.T) {
 
 func TestSessionManager_NoRowsDependency(t *testing.T) {
 	assert.ErrorIs(t, sql.ErrNoRows, sql.ErrNoRows)
+}
+
+func TestSessionManager_PrepareConversationReturnsRecentMessages(t *testing.T) {
+	manager, db := newSessionTestManager(t)
+	ctx := context.Background()
+
+	session, err := manager.CreateUserSession(ctx, &domains.Session{Title: "Chat"})
+	require.NoError(t, err)
+
+	messageRepo := repositories.NewMessageRepository(db)
+	batch := make([]message.Message, 0, prepareMessageLimit+5)
+	for i := 0; i < prepareMessageLimit+5; i++ {
+		batch = append(batch, message.NewTextMessage(fmt.Sprintf("message-%d", i), message.User))
+	}
+	require.NoError(t, messageRepo.CreateBatch(ctx, session.ID, batch))
+
+	conversation, err := manager.prepareConversation(ctx, session.ID)
+	require.NoError(t, err)
+	require.NotNil(t, conversation)
+	assert.Equal(t, session.ID, conversation.Session.ID)
+	require.Len(t, conversation.Messages, prepareMessageLimit)
+	assert.Equal(t, "message-5", conversation.Messages[0].(*message.TextMessage).Content)
+	assert.Equal(t, "message-44", conversation.Messages[prepareMessageLimit-1].(*message.TextMessage).Content)
+}
+
+func TestSessionManager_PrepareConversationMissingSession(t *testing.T) {
+	manager, _ := newSessionTestManager(t)
+
+	_, err := manager.prepareConversation(context.Background(), "missing")
+
+	assert.Equal(t, apperrors.ErrSessionNotFound, err)
 }
