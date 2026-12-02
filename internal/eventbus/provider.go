@@ -2,10 +2,11 @@ package eventbus
 
 import "github.com/smtdfc/nagare/pkgs/eventbus"
 
-const eventBusQueueSize = 128
+type EventBus struct {
+	*eventbus.Bus
+}
 
 // @Injectable
-func ProvideEventBus() *eventbus.Bus[AnyPayload] {
-	bus := eventbus.New[AnyPayload](eventBusQueueSize)
-	return bus
+func ProvideEventBus() *EventBus {
+	return &EventBus{Bus: eventbus.New()}
 }
