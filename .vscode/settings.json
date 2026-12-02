@@ -4,6 +4,8 @@
         "dtos",
         "eventbus",
         "gofiber",
+        "internaleventbus",
+        "libeventbus",
         "modelprovider",
         "nagare",
         "pkgs",

@@ -6,4 +6,5 @@ use (
 	./pkgs/eventbus
 	./pkgs/logger
 	./pkgs/message
+	./pkgs/queue
 )
