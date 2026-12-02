@@ -8,6 +8,7 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/database/repositories"
 	"github.com/smtdfc/nagare/core/domains"
 	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/modelprovider/adapters"
 	"github.com/smtdfc/nagare/pkgs/logger"
 )
 
@@ -85,6 +86,25 @@ func (m *Manager) DeleteProvider(ctx context.Context, id string) (*domains.Model
 	}
 
 	return entity, nil
+}
+
+func (m *Manager) GetAdapter(ctx context.Context, id string) (adapters.Adapter, error) {
+	modelProvider, err := m.GetProvider(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	switch modelProvider.Compatible {
+	case domains.OpenAI:
+		openAIAdapter := adapters.NewOpenAIAdapter(
+			modelProvider.BaseURL,
+			modelProvider.APIKey,
+			m.logger,
+		)
+
+		return openAIAdapter, nil
+	}
+	return nil, nil
 }
 
 // @Injectable

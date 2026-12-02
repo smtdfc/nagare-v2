@@ -10,6 +10,7 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	"github.com/smtdfc/nagare/core/domains"
 	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/modelprovider/adapters"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -52,6 +53,31 @@ func TestManager_AddProvider(t *testing.T) {
 	assert.Same(t, provider, got)
 	assert.NotEmpty(t, provider.ID)
 	assert.Equal(t, provider.Name, got.Name)
+}
+
+func TestManager_GetAdapter(t *testing.T) {
+	manager, _ := newTestManager(t)
+	provider := &domains.ModelProvider{
+		Name:       "OpenAI",
+		BaseURL:    "https://api.openai.com/v1",
+		APIKey:     "secret",
+		Compatible: domains.OpenAI,
+	}
+	require.NoError(t, manager.modelProviderRepo.Create(context.Background(), provider))
+
+	adapter, err := manager.GetAdapter(context.Background(), provider.ID)
+
+	require.NoError(t, err)
+	assert.IsType(t, (*adapters.OpenAIAdapter)(nil), adapter)
+}
+
+func TestManager_GetAdapter_UnknownProvider(t *testing.T) {
+	manager, _ := newTestManager(t)
+
+	adapter, err := manager.GetAdapter(context.Background(), "missing")
+
+	assert.Nil(t, adapter)
+	assert.Equal(t, apperrors.ErrModelProviderNotFound, err)
 }
 
 func TestManager_AddProvider_RepositoryError(t *testing.T) {
