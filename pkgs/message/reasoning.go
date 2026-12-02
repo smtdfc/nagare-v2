@@ -7,10 +7,10 @@ var (
 )
 
 type ReasoningMessage struct {
-	ID       string
-	InvokeID string
-	Type     MessageType
-	Content  string
+	ID       string      `json:"id"`
+	InvokeID string      `json:"invoke_id"`
+	Type     MessageType `json:"type"`
+	Content  string      `json:"content"`
 }
 
 func (r *ReasoningMessage) GetID() string {

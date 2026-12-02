@@ -7,13 +7,13 @@ var (
 )
 
 type ToolCallMessage struct {
-	ID       string
-	InvokeID string
-	Type     MessageType
+	ID       string      `json:"id"`
+	InvokeID string      `json:"invoke_id"`
+	Type     MessageType `json:"type"`
 
-	CallID       string
-	Name         string
-	RawArguments string
+	CallID       string `json:"call_id"`
+	Name         string `json:"name"`
+	RawArguments string `json:"raw_arguments"`
 }
 
 func (t *ToolCallMessage) GetID() string {

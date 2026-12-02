@@ -15,11 +15,11 @@ var (
 )
 
 type TextMessage struct {
-	ID       string
-	InvokeID string
-	Type     MessageType
-	Content  string
-	Role     Role
+	ID       string      `json:"id"`
+	InvokeID string      `json:"invoke_id"`
+	Type     MessageType `json:"type"`
+	Content  string      `json:"content"`
+	Role     Role        `json:"role"`
 }
 
 // GetID implements [Message].

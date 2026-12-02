@@ -9,9 +9,9 @@ var (
 )
 
 type AgentStartedMessage struct {
-	ID       string
-	InvokeID string
-	Type     MessageType
+	ID       string      `json:"id"`
+	InvokeID string      `json:"invoke_id"`
+	Type     MessageType `json:"type"`
 }
 
 // GetID implements [Message].
@@ -43,12 +43,12 @@ func NewAgentStartedMessage() *AgentStartedMessage {
 }
 
 type AgentEndedMessage struct {
-	ID          string
-	InvokeID    string
-	Type        MessageType
-	IsSuccess   bool
-	Error       string
-	ExecuteTime float64
+	ID          string      `json:"id"`
+	InvokeID    string      `json:"invoke_id"`
+	Type        MessageType `json:"type"`
+	IsSuccess   bool        `json:"is_success"`
+	Error       string      `json:"error"`
+	ExecuteTime float64     `json:"execute_time"`
 }
 
 // GetID implements [Message].
@@ -87,10 +87,10 @@ func NewAgentEndedMessage(
 }
 
 type AgentInvocationErrorMessage struct {
-	ID       string
-	InvokeID string
-	Type     MessageType
-	Error    string
+	ID       string      `json:"id"`
+	InvokeID string      `json:"invoke_id"`
+	Type     MessageType `json:"type"`
+	Error    string      `json:"error"`
 }
 
 // GetID implements [Message].
