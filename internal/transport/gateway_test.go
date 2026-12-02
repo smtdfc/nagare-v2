@@ -5,6 +5,9 @@ import (
 
 	"github.com/smtdfc/nagare/core/configuration"
 	httptransport "github.com/smtdfc/nagare/core/transport/http"
+	"github.com/smtdfc/nagare/core/transport/http/controllers"
+	"github.com/smtdfc/nagare/core/transport/http/routes"
+	ws "github.com/smtdfc/nagare/core/transport/websocket"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -17,18 +20,29 @@ func TestNewGateway(t *testing.T) {
 		httptransport.ProvideFiberApp(config),
 		config,
 		log,
-		nil,
+		testRouteInitializer(),
 	)
+	coordinator := &ws.Coordinator{}
 
-	gateway := NewGateway(server)
+	gateway := NewGateway(server, coordinator)
 
 	require.NotNil(t, gateway)
 	assert.Same(t, server, gateway.httpServer)
+	assert.Same(t, coordinator, gateway.wsCoordinator)
 }
 
-func TestNewGateway_NilServer(t *testing.T) {
-	gateway := NewGateway(nil)
+func TestNewGateway_NilDependencies(t *testing.T) {
+	gateway := NewGateway(nil, nil)
 
 	require.NotNil(t, gateway)
 	assert.Nil(t, gateway.httpServer)
+	assert.Nil(t, gateway.wsCoordinator)
+}
+
+func testRouteInitializer() *routes.RouteInitializer {
+	return routes.NewRouterInitializer(
+		controllers.NewModelProviderController(nil),
+		controllers.NewSessionController(nil),
+		controllers.NewSettingController(nil),
+	)
 }
