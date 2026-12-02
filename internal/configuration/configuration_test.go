@@ -49,6 +49,27 @@ func TestLoad_FallsBackToDefault(t *testing.T) {
 	assert.NotEmpty(t, config.DataDir)
 }
 
+func TestGetIntEnvOrDefault(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		def   int
+		want  int
+	}{
+		{name: "valid integer", value: "7", def: 3, want: 7},
+		{name: "empty uses default", value: "", def: 3, want: 3},
+		{name: "invalid uses default", value: "invalid", def: 3, want: 3},
+		{name: "negative integer is parsed", value: "-2", def: 3, want: -2},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("NAGARE_TEST_INT", tt.value)
+			assert.Equal(t, tt.want, GetIntEnvOrDefault("NAGARE_TEST_INT", tt.def))
+		})
+	}
+}
+
 func TestGetEnvList(t *testing.T) {
 	tests := []struct {
 		name string
@@ -75,12 +96,14 @@ func TestLoad_UsesHTTPConfiguration(t *testing.T) {
 	t.Setenv("NAGARE_PORT", "8080")
 	t.Setenv("NAGARE_HOST", "127.0.0.1")
 	t.Setenv("NAGARE_ALLOW_ORIGINS", "https://app.example.com,https://admin.example.com")
+	t.Setenv("NAGARE_AGENT_POOL_SIZE", "5")
 
 	config := Load()
 
 	assert.Equal(t, "8080", config.Port)
 	assert.Equal(t, "127.0.0.1", config.Host)
 	assert.Equal(t, []string{"https://app.example.com", "https://admin.example.com"}, config.AllowOrigins)
+	assert.Equal(t, 5, config.AgentPoolSize)
 }
 
 func TestLoad_FallsBackToHTTPDefaults(t *testing.T) {
