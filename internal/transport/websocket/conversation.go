@@ -1,0 +1,53 @@
+package ws
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/olahol/melody"
+	"github.com/smtdfc/nagare/core/conversation"
+	apperrors "github.com/smtdfc/nagare/core/errors"
+	dtos "github.com/smtdfc/nagare/pkgs/dtos/websocket"
+	"github.com/smtdfc/nagare/pkgs/logger"
+)
+
+func buildConversationRoomName(t string, id string) string {
+	return fmt.Sprintf("room:conversation:%s:%s", t, id)
+}
+
+type ConversationHandler struct {
+	sessionMgr *conversation.SessionManager
+	logger     *logger.Logger
+}
+
+func (c *ConversationHandler) OnListen(s *melody.Session, w *Coordinator, payload *dtos.Payload[any]) {
+	ctx := context.Background()
+	data, err := GetData[dtos.ListenConversationPayload](payload)
+	if err != nil {
+		SendMessage(s, dtos.ListenConversationError, dtos.ListenConversationErrorPayload{
+			Cause: apperrors.ErrPayloadInvalid.Message,
+		}, payload.RequestID)
+		return
+	}
+
+	_, err = c.sessionMgr.GetUserSession(ctx, data.SessionID)
+	if err != nil {
+		SendMessage(s, dtos.ListenConversationError, dtos.ListenConversationErrorPayload{
+			Cause: err.Error(),
+		}, payload.RequestID)
+		return
+	}
+
+	w.JoinRoom(buildConversationRoomName("user", data.SessionID), s)
+	c.logger.Info("Conversation listener registered", "session_id", data.SessionID)
+
+	SendMessage(s, dtos.ListenConversationSuccess, dtos.EmptyData, payload.RequestID)
+}
+
+// @Injectable
+func NewConversationHandler(sessionMgr *conversation.SessionManager, logger *logger.Logger) *ConversationHandler {
+	return &ConversationHandler{
+		sessionMgr: sessionMgr,
+		logger:     logger,
+	}
+}
