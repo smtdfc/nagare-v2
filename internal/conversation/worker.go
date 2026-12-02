@@ -29,8 +29,8 @@ type Worker struct {
 }
 
 func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data *eventbus.SendConversationMessage) {
-
 	emit := func(chunk message.Message) {
+		chunk.SetInvokeID(data.InvokeID)
 		err := w.conversationMessageQueue.Push(ctx, queues.ConversationMessageChunk{
 			InvokeID:  data.InvokeID,
 			SessionID: data.SessionID,
@@ -88,6 +88,11 @@ func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data
 	defer w.invocationRegistry.FinishInvocation(invocation)
 
 	executeCtx := execution.NewContext(invocation.Context)
+	for _, input := range data.Message {
+		input.SetInvokeID(data.InvokeID)
+		emit(input)
+	}
+
 	output, err := a.Invoke(executeCtx, adapter, data.Message, &agent.InvokeConfig{
 		Model: conversation.Session.CurrentModel,
 	})
@@ -97,6 +102,7 @@ func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data
 	}
 
 	for chunk := range output {
+		chunk.SetInvokeID(data.InvokeID)
 		emit(chunk)
 	}
 
