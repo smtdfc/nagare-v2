@@ -1,0 +1,44 @@
+package conversation
+
+import (
+	"context"
+	"testing"
+
+	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestInvocationRegistry_FinishCancelsContext(t *testing.T) {
+	registry := NewInvocationRegistry()
+	invocation, err := registry.Start(context.Background(), "invoke-1", "session-1")
+	require.NoError(t, err)
+
+	registry.Finish("invoke-1")
+
+	assert.ErrorIs(t, invocation.Context.Err(), context.Canceled)
+}
+
+func TestInvocationRegistry_DuplicateStartPreservesOriginal(t *testing.T) {
+	registry := NewInvocationRegistry()
+	first, err := registry.Start(context.Background(), "invoke-1", "session-1")
+	require.NoError(t, err)
+
+	second, err := registry.Start(context.Background(), "invoke-1", "session-2")
+
+	assert.Nil(t, second)
+	assert.Equal(t, apperrors.ErrConversationProcessing, err)
+	assert.NoError(t, first.Context.Err())
+
+	assert.True(t, registry.Cancel("invoke-1"))
+	assert.ErrorIs(t, first.Context.Err(), context.Canceled)
+	registry.Finish("invoke-1")
+}
+
+func TestInvocationRegistry_FinishMissingDoesNotPanic(t *testing.T) {
+	registry := NewInvocationRegistry()
+
+	assert.NotPanics(t, func() {
+		registry.Finish("missing")
+	})
+}

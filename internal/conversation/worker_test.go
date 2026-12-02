@@ -1,0 +1,185 @@
+package conversation
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/smtdfc/nagare/core/agent"
+	"github.com/smtdfc/nagare/core/configuration"
+	"github.com/smtdfc/nagare/core/datastore/database"
+	"github.com/smtdfc/nagare/core/datastore/database/repositories"
+	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	"github.com/smtdfc/nagare/core/domains"
+	"github.com/smtdfc/nagare/core/eventbus"
+	"github.com/smtdfc/nagare/core/modelprovider"
+	"github.com/smtdfc/nagare/core/queues"
+	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/smtdfc/nagare/pkgs/message"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
+)
+
+func newTestWorker(t *testing.T, providerURL string, poolSize int) (*Worker, *eventbus.EventBus, *SessionManager, *InvocationRegistry, *agent.Pool, *domains.ModelProvider, *bun.DB) {
+	t.Helper()
+	db, err := database.InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "worker.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	log := logger.NewLogger()
+	providerRepo := repositories.NewModelProviderRepository(db)
+	providerMgr := modelprovider.NewModelProviderManager(log, providerRepo)
+	provider := &domains.ModelProvider{
+		Name:       "test provider",
+		BaseURL:    providerURL,
+		APIKey:     "test-key",
+		Compatible: domains.OpenAI,
+	}
+	require.NoError(t, providerRepo.Create(t.Context(), provider))
+
+	sessionRepo := repositories.NewSessionRepository(db)
+	sessionMgr := NewSessionManager(log, sessionRepo, providerMgr)
+	conversationMgr := NewConversationManager(log, repositories.NewMessageRepository(db), sessionMgr)
+	bus := eventbus.ProvideEventBus()
+	t.Cleanup(bus.Close)
+	chunkQueue := queues.NewConversationMessageQueue()
+	t.Cleanup(chunkQueue.Close)
+	pool := agent.NewAgentPool(&configuration.Configuration{AgentPoolSize: poolSize}, log)
+	registry := NewInvocationRegistry()
+	worker := NewWorker(log, bus, registry, pool, providerMgr, sessionMgr, conversationMgr, chunkQueue)
+	return worker, bus, sessionMgr, registry, pool, provider, db
+}
+
+func TestWorker_ProcessesMessageAndPersistsConversation(t *testing.T) {
+	providerServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"reply\"}\n\n")
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+	}))
+	t.Cleanup(providerServer.Close)
+
+	worker, bus, sessionMgr, _, pool, provider, db := newTestWorker(t, providerServer.URL, 1)
+	session, err := sessionMgr.CreateUserSession(t.Context(), &domains.Session{
+		Title:             "Chat",
+		CurrentModel:      "test-model",
+		CurrentProviderID: provider.ID,
+	})
+	require.NoError(t, err)
+
+	chunks := make(chan queues.ConversationMessageChunk, 8)
+	go worker.conversationMessageQueue.Consume(t.Context(), func(chunk queues.ConversationMessageChunk) {
+		chunks <- chunk
+	})
+
+	input := message.NewTextMessage("question", message.User)
+	worker.Do()
+	require.NoError(t, bus.Publish(eventbus.SendConversationMessageEvent, eventbus.Payload{
+		Data: eventbus.SendConversationMessage{
+			InvokeID:  "invoke-1",
+			SessionID: session.ID,
+			Role:      eventbus.ConversationRoleUser,
+			Message:   []message.Message{input},
+		},
+	}))
+
+	seenText := false
+	seenEnd := false
+	deadline := time.After(3 * time.Second)
+	for !seenEnd {
+		select {
+		case chunk := <-chunks:
+			if text, ok := chunk.Chunk.(*message.TextMessage); ok && text.Content == "reply" {
+				seenText = true
+			}
+			if chunk.Chunk.GetType() == message.AgentEnded {
+				seenEnd = true
+			}
+		case <-deadline:
+			t.Fatal("worker did not finish the invocation")
+		}
+	}
+	assert.True(t, seenText)
+
+	poolCtx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	releasedAgent, err := pool.Acquire(poolCtx)
+	require.NoError(t, err)
+	pool.Release(releasedAgent)
+
+	_, history, err := repositories.NewSessionRepository(db).GetByIDWithMessages(t.Context(), session.ID, nil, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, history, 2)
+	assert.Equal(t, "question", history[0].(*message.TextMessage).Content)
+	assert.Equal(t, "reply", history[1].(*message.TextMessage).Content)
+}
+
+func TestWorker_RejectingDuplicateInvocationMustNotCancelActiveOne(t *testing.T) {
+	requestStarted := make(chan struct{}, 1)
+	releaseProvider := make(chan struct{})
+	providerServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestStarted <- struct{}{}
+		select {
+		case <-releaseProvider:
+		case <-r.Context().Done():
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"reply\"}\n\n")
+	}))
+	t.Cleanup(providerServer.Close)
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releaseProvider) }) }
+	t.Cleanup(release)
+
+	worker, _, sessionMgr, registry, _, provider, _ := newTestWorker(t, providerServer.URL, 2)
+	session, err := sessionMgr.CreateUserSession(t.Context(), &domains.Session{
+		Title:             "Chat",
+		CurrentModel:      "test-model",
+		CurrentProviderID: provider.ID,
+	})
+	require.NoError(t, err)
+
+	firstDone := make(chan struct{})
+	go func() {
+		worker.handleSendConversationEvent(t.Context(), "stream-1", &eventbus.SendConversationMessage{
+			InvokeID:  "duplicate-id",
+			SessionID: session.ID,
+			Message:   []message.Message{message.NewTextMessage("first", message.User)},
+		})
+		close(firstDone)
+	}()
+
+	select {
+	case <-requestStarted:
+	case <-time.After(3 * time.Second):
+		t.Fatal("first invocation did not reach provider")
+	}
+
+	registry.mu.Lock()
+	firstInvocation := registry.items["duplicate-id"]
+	registry.mu.Unlock()
+	require.NotNil(t, firstInvocation)
+
+	worker.handleSendConversationEvent(t.Context(), "stream-2", &eventbus.SendConversationMessage{
+		InvokeID:  "duplicate-id",
+		SessionID: "missing-session",
+		Message:   []message.Message{message.NewTextMessage("second", message.User)},
+	})
+
+	assert.NoError(t, firstInvocation.Context.Err(), "a rejected event must not cancel the active invocation with the same ID")
+	release()
+	select {
+	case <-firstDone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("first invocation did not terminate")
+	}
+}
