@@ -92,3 +92,17 @@ type DeleteModelProviderRequest struct {
 
 type DeleteModelProviderResponse struct {
 }
+
+// Get models
+const (
+	GetModelsEndpoint = "/api/v1/model-providers/:id/models"
+	GetModelsMethod   = GET
+)
+
+type GetModelsRequest struct {
+	ID string `json:"-"`
+}
+
+type GetModelsResponse struct {
+	Models []string `json:"models"`
+}

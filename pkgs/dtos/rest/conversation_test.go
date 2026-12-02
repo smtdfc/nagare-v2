@@ -21,15 +21,9 @@ func TestGetHistoryEndpointConstants(t *testing.T) {
 	assert.Equal(t, GET, GetHistoryMethod)
 }
 
-func TestConversationJSON(t *testing.T) {
-	conversation := &Conversation{
-		Session: &Session{ID: "session-1", Title: "Chat", Type: SessionTypeUser},
-		Messages: []message.Message{
-			message.NewTextMessage("hello", message.User),
-		},
-	}
-
-	payload, err := json.Marshal(&GetHistoryResponse{Conversation: conversation})
+func TestGetHistoryResponseJSON(t *testing.T) {
+	text := message.NewTextMessage("hello", message.User)
+	payload, err := json.Marshal(&GetHistoryResponse{Messages: []message.Message{text}})
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"conversation":{"session":{"id":"session-1","title":"Chat","type":"user"},"messages":[{"ID":"`+conversation.Messages[0].GetID()+`","InvokeID":"","Type":"text","Content":"hello","Role":"user"}]}}`, string(payload))
+	assert.JSONEq(t, `{"messages":[{"id":"`+text.ID+`","invoke_id":"","type":"text","content":"hello","role":"user"}]}`, string(payload))
 }

@@ -94,22 +94,3 @@ type DeleteSessionRequest struct {
 
 type DeleteSessionResponse struct {
 }
-
-// Send message
-const (
-	SendMessageEndpoint = "/api/v1/sessions/:id/send"
-	SendMessageMethod   = POST
-)
-
-type InputMessage struct {
-	Text string `json:"text"`
-}
-
-type SendMessageRequest struct {
-	ID      string       `json:"-"`
-	Message InputMessage `json:"message"`
-}
-
-type SendMessageResponse struct {
-	InvokeID string `json:"invoke_id"`
-}
