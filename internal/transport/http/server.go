@@ -23,13 +23,13 @@ import (
 )
 
 type Server struct {
-	app    *fiber.App
-	config *configuration.Configuration
-	logger *logger.Logger
+	FiberApp *fiber.App
+	config   *configuration.Configuration
+	logger   *logger.Logger
 }
 
 func (s *Server) Listen() {
-	err := s.app.Listen(fmt.Sprintf("%s:%s", s.config.Host, s.config.Port))
+	err := s.FiberApp.Listen(fmt.Sprintf("%s:%s", s.config.Host, s.config.Port))
 	if err != nil {
 		s.logger.Error("Failed to start server", "err", err)
 	}
@@ -90,10 +90,11 @@ func ProvideFiberApp(config *configuration.Configuration) *fiber.App {
 }
 
 // @Injectable
-func NewServer(app *fiber.App, config *configuration.Configuration, logger *logger.Logger, _ *routes.RouteInitializer) *Server {
+func NewServer(app *fiber.App, config *configuration.Configuration, logger *logger.Logger, initializer *routes.RouteInitializer) *Server {
+	initializer.Init(app)
 	return &Server{
-		app:    app,
-		config: config,
-		logger: logger,
+		FiberApp: app,
+		config:   config,
+		logger:   logger,
 	}
 }

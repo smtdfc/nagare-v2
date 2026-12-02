@@ -86,6 +86,21 @@ func (m *ModelProviderService) DeleteModelProvider(ctx context.Context, request 
 	return &rest.DeleteModelProviderResponse{}, nil
 }
 
+func (m *ModelProviderService) GetModels(ctx context.Context, request *rest.GetModelsRequest) (*rest.GetModelsResponse, error) {
+	if request == nil || request.ID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	data, err := m.modelProviderMgr.GetModels(ctx, request.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.GetModelsResponse{
+		Models: data,
+	}, nil
+}
+
 // @Injectable
 func NewModelProviderService(modelProviderMapper *mappers.ModelProviderMapper, modelProviderMgr *modelprovider.Manager) *ModelProviderService {
 	return &ModelProviderService{

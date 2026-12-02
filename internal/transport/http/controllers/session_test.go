@@ -16,6 +16,7 @@ import (
 	"github.com/smtdfc/nagare/core/domains"
 	"github.com/smtdfc/nagare/core/eventbus"
 	"github.com/smtdfc/nagare/core/modelprovider"
+	"github.com/smtdfc/nagare/core/settings"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/core/transport/http/services"
 	"github.com/smtdfc/nagare/pkgs/logger"
@@ -46,12 +47,17 @@ func newTestSessionController(t *testing.T) (*SessionController, *bun.DB) {
 	)
 	bus := eventbus.ProvideEventBus()
 	t.Cleanup(bus.Close)
-	service := services.NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus)
+	settingMgr := settings.NewSettingManager(
+		logger.NewLogger(),
+		repositories.NewKVRepository(db),
+		providerMgr,
+	)
+	service := services.NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus, settingMgr)
 	return NewSessionController(service), db
 }
 
 func TestNewSessionController(t *testing.T) {
-	service := services.NewSessionService(mappers.NewSessionMapper(), nil, nil, eventbus.ProvideEventBus())
+	service := services.NewSessionService(mappers.NewSessionMapper(), nil, nil, eventbus.ProvideEventBus(), nil)
 	controller := NewSessionController(service)
 
 	require.NotNil(t, controller)
@@ -138,20 +144,14 @@ func TestSessionController_GetHistory_Cursor(t *testing.T) {
 
 	var payload struct {
 		Data struct {
-			Conversation struct {
-				Session struct {
-					ID string `json:"id"`
-				} `json:"session"`
-				Messages []struct {
-					Content string `json:"Content"`
-				} `json:"messages"`
-			} `json:"conversation"`
+			Messages []struct {
+				Content string `json:"content"`
+			} `json:"messages"`
 		} `json:"data"`
 	}
 	require.NoError(t, json.NewDecoder(response.Body).Decode(&payload))
-	assert.Equal(t, session.ID, payload.Data.Conversation.Session.ID)
-	require.Len(t, payload.Data.Conversation.Messages, 1)
-	assert.Equal(t, "second", payload.Data.Conversation.Messages[0].Content)
+	require.Len(t, payload.Data.Messages, 1)
+	assert.Equal(t, "second", payload.Data.Messages[0].Content)
 }
 
 func TestSessionController_SendMessage(t *testing.T) {

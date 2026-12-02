@@ -46,16 +46,17 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	)
 	bus := eventbus.ProvideEventBus()
 	t.Cleanup(bus.Close)
-	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr, conversationMgr, bus)
-	sessionController := controllers.NewSessionController(sessionService)
 	kvRepo := repositories.NewKVRepository(db)
 	settingMgr := settings.NewSettingManager(logger.NewLogger(), kvRepo, manager)
+	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr, conversationMgr, bus, settingMgr)
+	sessionController := controllers.NewSessionController(sessionService)
 	settingService := services.NewSettingService(mappers.NewSettingMapper(), settingMgr)
 	settingController := controllers.NewSettingController(settingService)
 	app := fiber.New()
 
-	initializer := NewRouterInitializer(app, controller, sessionController, settingController)
+	initializer := NewRouterInitializer(controller, sessionController, settingController)
 	require.NotNil(t, initializer)
+	initializer.Init(app)
 
 	body := `{"model_provider":{"name":"OpenAI","base_url":"https://api.openai.com/v1","compatible":"openai","api_key":"secret"}}`
 	request := httptest.NewRequest(string(rest.AddModelProviderMethod), rest.AddModelProviderEndpoint, strings.NewReader(body))
@@ -121,14 +122,12 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 
 	var historyPayload struct {
 		Data struct {
-			Conversation struct {
-				Messages []map[string]any `json:"messages"`
-			} `json:"conversation"`
+			Messages []map[string]any `json:"messages"`
 		} `json:"data"`
 	}
 	require.NoError(t, json.NewDecoder(historyResponse.Body).Decode(&historyPayload))
-	require.Len(t, historyPayload.Data.Conversation.Messages, 1)
-	assert.Equal(t, "second", historyPayload.Data.Conversation.Messages[0]["Content"])
+	require.Len(t, historyPayload.Data.Messages, 1)
+	assert.Equal(t, "second", historyPayload.Data.Messages[0]["content"])
 
 	deleteRequest := httptest.NewRequest(string(rest.DeleteSessionMethod), "/api/v1/sessions/"+id, nil)
 	deleteResponse, err := app.Test(deleteRequest)

@@ -14,6 +14,7 @@ import (
 	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/core/transport/http/controllers"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
+	"github.com/smtdfc/nagare/core/transport/http/routes"
 	"github.com/smtdfc/nagare/core/transport/http/services"
 	"github.com/smtdfc/nagare/pkgs/dtos/rest"
 	"github.com/smtdfc/nagare/pkgs/logger"
@@ -26,21 +27,30 @@ func TestNewServer(t *testing.T) {
 	log := logger.NewLogger()
 
 	app := ProvideFiberApp(config)
-	server := NewServer(app, config, log, nil)
+	server := NewServer(app, config, log, newTestRouteInitializer())
 
 	require.NotNil(t, server)
-	assert.Same(t, app, server.app)
+	assert.Same(t, app, server.FiberApp)
 	assert.Same(t, config, server.config)
 	assert.Same(t, log, server.logger)
 }
 
-func TestNewServer_NilDependencies(t *testing.T) {
-	server := NewServer(nil, nil, nil, nil)
+func TestNewServer_AllowsNilConfigAndLogger(t *testing.T) {
+	app := fiber.New()
+	server := NewServer(app, nil, nil, newTestRouteInitializer())
 
 	require.NotNil(t, server)
-	assert.Nil(t, server.app)
+	assert.Same(t, app, server.FiberApp)
 	assert.Nil(t, server.config)
 	assert.Nil(t, server.logger)
+}
+
+func newTestRouteInitializer() *routes.RouteInitializer {
+	return routes.NewRouterInitializer(
+		controllers.NewModelProviderController(nil),
+		controllers.NewSessionController(nil),
+		controllers.NewSettingController(nil),
+	)
 }
 
 func TestProvideFiberApp_UsesConfiguredAllowedOrigins(t *testing.T) {

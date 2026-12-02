@@ -7,6 +7,7 @@ import (
 	"github.com/smtdfc/nagare/core/conversation"
 	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/eventbus"
+	"github.com/smtdfc/nagare/core/settings"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/pkgs/dtos/rest"
 	"github.com/smtdfc/nagare/pkgs/message"
@@ -17,6 +18,7 @@ type SessionService struct {
 	sessionMgr      *conversation.SessionManager
 	conversationMgr *conversation.ConversationManager
 	eventBus        *eventbus.EventBus
+	settingMgr      *settings.SettingManager
 }
 
 func (m *SessionService) CreateSession(ctx context.Context, request *rest.CreateSessionRequest) (*rest.CreateSessionResponse, error) {
@@ -25,6 +27,22 @@ func (m *SessionService) CreateSession(ctx context.Context, request *rest.Create
 	}
 
 	entity := m.sessionMapper.ToDomainFromCreateDto(&request.Session)
+	if entity.CurrentProviderID == "" {
+		if m.settingMgr == nil {
+			return nil, apperrors.ErrGetSettingsFailed
+		}
+
+		defaults, err := m.settingMgr.GetGeneralSetting(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		entity.CurrentProviderID = defaults.DefaultChatModelProvider
+		if entity.CurrentModel == "" {
+			entity.CurrentModel = defaults.DefaultChatModel
+		}
+	}
+
 	data, err := m.sessionMgr.CreateUserSession(ctx, entity)
 	if err != nil {
 		return nil, err
@@ -105,7 +123,7 @@ func (m *SessionService) GetHistory(ctx context.Context, request *rest.GetHistor
 	}
 
 	return &rest.GetHistoryResponse{
-		Conversation: m.sessionMapper.ToConversationDto(data),
+		Messages: data.Messages,
 	}, nil
 }
 
@@ -150,11 +168,13 @@ func NewSessionService(
 	sessionMgr *conversation.SessionManager,
 	conversationMgr *conversation.ConversationManager,
 	eventBus *eventbus.EventBus,
+	settingMgr *settings.SettingManager,
 ) *SessionService {
 	return &SessionService{
 		sessionMapper:   sessionMapper,
 		sessionMgr:      sessionMgr,
 		conversationMgr: conversationMgr,
 		eventBus:        eventBus,
+		settingMgr:      settingMgr,
 	}
 }

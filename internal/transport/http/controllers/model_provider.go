@@ -71,6 +71,17 @@ func (m *ModelProviderController) Delete(ctx fiber.Ctx) error {
 	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
 }
 
+func (m *ModelProviderController) GetModels(ctx fiber.Ctx) error {
+	response, err := m.modelProviderService.GetModels(ctx.Context(), &rest.GetModelsRequest{
+		ID: ctx.Params("id"),
+	})
+	if err != nil {
+		return err
+	}
+
+	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
+}
+
 // @Injectable
 func NewModelProviderController(modelProviderService *services.ModelProviderService) *ModelProviderController {
 	return &ModelProviderController{modelProviderService: modelProviderService}

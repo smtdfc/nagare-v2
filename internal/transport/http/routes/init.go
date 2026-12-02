@@ -8,30 +8,40 @@ import (
 )
 
 type RouteInitializer struct {
+	modelProviderController *controllers.ModelProviderController
+	sessionController       *controllers.SessionController
+	settingController       *controllers.SettingController
+}
+
+func (r *RouteInitializer) Init(app *fiber.App) {
+	utils.RegisterRoute(app, rest.AddModelProviderMethod, rest.AddModelProviderEndpoint, r.modelProviderController.Add)
+	utils.RegisterRoute(app, rest.ListModelProvidersMethod, rest.ListModelProvidersEndpoint, r.modelProviderController.List)
+	utils.RegisterRoute(app, rest.GetModelProviderMethod, rest.GetModelProviderEndpoint, r.modelProviderController.Get)
+	utils.RegisterRoute(app, rest.UpdateModelProviderMethod, rest.UpdateModelProviderEndpoint, r.modelProviderController.Update)
+	utils.RegisterRoute(app, rest.DeleteModelProviderMethod, rest.DeleteModelProviderEndpoint, r.modelProviderController.Delete)
+	utils.RegisterRoute(app, rest.GetModelsMethod, rest.GetModelsEndpoint, r.modelProviderController.GetModels)
+
+	utils.RegisterRoute(app, rest.CreateSessionMethod, rest.CreateSessionEndpoint, r.sessionController.Create)
+	utils.RegisterRoute(app, rest.ListSessionsMethod, rest.ListSessionsEndpoint, r.sessionController.List)
+	utils.RegisterRoute(app, rest.GetSessionMethod, rest.GetSessionEndpoint, r.sessionController.Get)
+	utils.RegisterRoute(app, rest.UpdateSessionMethod, rest.UpdateSessionEndpoint, r.sessionController.Update)
+	utils.RegisterRoute(app, rest.DeleteSessionMethod, rest.DeleteSessionEndpoint, r.sessionController.Delete)
+	utils.RegisterRoute(app, rest.GetHistoryMethod, rest.GetHistoryEndpoint, r.sessionController.GetHistory)
+	utils.RegisterRoute(app, rest.SendMessageMethod, rest.SendMessageEndpoint, r.sessionController.SendMessage)
+
+	utils.RegisterRoute(app, rest.GetGeneralSettingsMethod, rest.GetGeneralSettingsEndpoint, r.settingController.GetGeneral)
+	utils.RegisterRoute(app, rest.UpdateGeneralSettingsMethod, rest.UpdateGeneralSettingsEndpoint, r.settingController.UpdateGeneral)
 }
 
 // @Injectable
 func NewRouterInitializer(
-	app *fiber.App,
 	modelProviderController *controllers.ModelProviderController,
 	sessionController *controllers.SessionController,
 	settingController *controllers.SettingController,
 ) *RouteInitializer {
-	utils.RegisterRoute(app, rest.AddModelProviderMethod, rest.AddModelProviderEndpoint, modelProviderController.Add)
-	utils.RegisterRoute(app, rest.ListModelProvidersMethod, rest.ListModelProvidersEndpoint, modelProviderController.List)
-	utils.RegisterRoute(app, rest.GetModelProviderMethod, rest.GetModelProviderEndpoint, modelProviderController.Get)
-	utils.RegisterRoute(app, rest.UpdateModelProviderMethod, rest.UpdateModelProviderEndpoint, modelProviderController.Update)
-	utils.RegisterRoute(app, rest.DeleteModelProviderMethod, rest.DeleteModelProviderEndpoint, modelProviderController.Delete)
-
-	utils.RegisterRoute(app, rest.CreateSessionMethod, rest.CreateSessionEndpoint, sessionController.Create)
-	utils.RegisterRoute(app, rest.ListSessionsMethod, rest.ListSessionsEndpoint, sessionController.List)
-	utils.RegisterRoute(app, rest.GetSessionMethod, rest.GetSessionEndpoint, sessionController.Get)
-	utils.RegisterRoute(app, rest.UpdateSessionMethod, rest.UpdateSessionEndpoint, sessionController.Update)
-	utils.RegisterRoute(app, rest.DeleteSessionMethod, rest.DeleteSessionEndpoint, sessionController.Delete)
-	utils.RegisterRoute(app, rest.GetHistoryMethod, rest.GetHistoryEndpoint, sessionController.GetHistory)
-	utils.RegisterRoute(app, rest.SendMessageMethod, rest.SendMessageEndpoint, sessionController.SendMessage)
-
-	utils.RegisterRoute(app, rest.GetGeneralSettingsMethod, rest.GetGeneralSettingsEndpoint, settingController.GetGeneral)
-	utils.RegisterRoute(app, rest.UpdateGeneralSettingsMethod, rest.UpdateGeneralSettingsEndpoint, settingController.UpdateGeneral)
-	return &RouteInitializer{}
+	return &RouteInitializer{
+		modelProviderController: modelProviderController,
+		sessionController:       sessionController,
+		settingController:       settingController,
+	}
 }

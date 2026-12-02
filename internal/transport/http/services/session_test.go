@@ -13,6 +13,7 @@ import (
 	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/eventbus"
 	"github.com/smtdfc/nagare/core/modelprovider"
+	"github.com/smtdfc/nagare/core/settings"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/pkgs/dtos/rest"
 	"github.com/smtdfc/nagare/pkgs/logger"
@@ -43,13 +44,18 @@ func newTestSessionService(t *testing.T) (*SessionService, *bun.DB) {
 	)
 	bus := eventbus.ProvideEventBus()
 	t.Cleanup(bus.Close)
-	return NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus), db
+	settingMgr := settings.NewSettingManager(
+		logger.NewLogger(),
+		repositories.NewKVRepository(db),
+		providerMgr,
+	)
+	return NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus, settingMgr), db
 }
 
 func TestNewSessionService(t *testing.T) {
 	mapper := mappers.NewSessionMapper()
 	manager := conversation.NewSessionManager(logger.NewLogger(), nil, nil)
-	service := NewSessionService(mapper, manager, nil, eventbus.ProvideEventBus())
+	service := NewSessionService(mapper, manager, nil, eventbus.ProvideEventBus(), nil)
 
 	require.NotNil(t, service)
 	assert.Same(t, mapper, service.sessionMapper)
@@ -116,15 +122,13 @@ func TestSessionService_GetHistory_WithCursor(t *testing.T) {
 	response, err := service.GetHistory(ctx, &rest.GetHistoryRequest{ID: created.Session.ID, Cursor: &cursor})
 
 	require.NoError(t, err)
-	require.NotNil(t, response.Conversation)
-	assert.Equal(t, created.Session.ID, response.Conversation.Session.ID)
-	require.Len(t, response.Conversation.Messages, 1)
-	assert.Equal(t, "second", response.Conversation.Messages[0].(*message.TextMessage).Content)
+	require.Len(t, response.Messages, 1)
+	assert.Equal(t, "second", response.Messages[0].(*message.TextMessage).Content)
 
 	emptyCursor := ""
 	response, err = service.GetHistory(ctx, &rest.GetHistoryRequest{ID: created.Session.ID, Cursor: &emptyCursor})
 	require.NoError(t, err)
-	assert.Len(t, response.Conversation.Messages, 2)
+	assert.Len(t, response.Messages, 2)
 }
 
 func TestSessionService_GetHistory_BadRequestAndMissingSession(t *testing.T) {
