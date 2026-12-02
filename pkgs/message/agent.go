@@ -3,8 +3,9 @@ package message
 import "github.com/google/uuid"
 
 var (
-	AgentStarted MessageType = "AgentStarted"
-	AgentEnded   MessageType = "AgentEnded"
+	AgentStarted         MessageType = "AgentStarted"
+	AgentEnded           MessageType = "AgentEnded"
+	AgentInvocationError MessageType = "AgentInvocationError"
 )
 
 type AgentStartedMessage struct {
@@ -82,5 +83,41 @@ func NewAgentEndedMessage(
 		IsSuccess:   isSuccess,
 		ExecuteTime: executeTime,
 		Error:       err,
+	}
+}
+
+type AgentInvocationErrorMessage struct {
+	ID       string
+	InvokeID string
+	Type     MessageType
+	Error    string
+}
+
+// GetID implements [Message].
+func (a *AgentInvocationErrorMessage) GetID() string {
+	return a.ID
+}
+
+// GetInvokeID implements [Message].
+func (a *AgentInvocationErrorMessage) GetInvokeID() string {
+	return a.InvokeID
+}
+
+// GetType implements [Message].
+func (a *AgentInvocationErrorMessage) GetType() MessageType {
+	return a.Type
+}
+
+// SetInvokeID implements [Message].
+func (a *AgentInvocationErrorMessage) SetInvokeID(id string) {
+	a.InvokeID = id
+}
+
+func NewAgentInvocationErrorMessage(err string) *AgentInvocationErrorMessage {
+	return &AgentInvocationErrorMessage{
+		ID:       uuid.New().String(),
+		InvokeID: "",
+		Type:     AgentInvocationError,
+		Error:    err,
 	}
 }
