@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -119,6 +120,30 @@ func TestSessionRepository_GetByIDWithMessages_CursorAndType(t *testing.T) {
 	invalidCursor := "missing-message"
 	_, _, err = sessionRepo.GetByIDWithMessages(ctx, user.ID, &invalidCursor, domains.UserSession)
 	assert.ErrorIs(t, err, ErrMessageCursorNotFound)
+}
+
+func TestSessionRepository_GetRecentMessagesReturnsChronologicalTail(t *testing.T) {
+	sessionRepo, db := newSessionTestRepository(t)
+	ctx := context.Background()
+	session := &domains.Session{Title: "Chat", Type: domains.UserSession}
+	require.NoError(t, sessionRepo.Create(ctx, session))
+
+	messages := make([]message.Message, 5)
+	for i := range messages {
+		messages[i] = message.NewTextMessage(fmt.Sprintf("message-%d", i), message.User)
+	}
+	require.NoError(t, NewMessageRepository(db).CreateBatch(ctx, session.ID, messages))
+
+	got, err := sessionRepo.GetRecentMessages(ctx, session.ID, 3)
+	require.NoError(t, err)
+	require.Len(t, got, 3)
+	assert.Equal(t, "message-2", got[0].(*message.TextMessage).Content)
+	assert.Equal(t, "message-3", got[1].(*message.TextMessage).Content)
+	assert.Equal(t, "message-4", got[2].(*message.TextMessage).Content)
+
+	empty, err := sessionRepo.GetRecentMessages(ctx, session.ID, 0)
+	require.NoError(t, err)
+	assert.Nil(t, empty)
 }
 
 func TestSessionRepository_MapTypes(t *testing.T) {

@@ -44,6 +44,8 @@ func decodeMessage(model *models.Message) (message.Message, error) {
 		msg = &message.AgentStartedMessage{}
 	case message.AgentEnded:
 		msg = &message.AgentEndedMessage{}
+	case message.AgentInvocationError:
+		msg = &message.AgentInvocationErrorMessage{}
 	case message.ResponseFailed:
 		msg = &message.ResponseFailedMessage{}
 	case message.ToolCall:

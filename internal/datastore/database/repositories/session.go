@@ -131,6 +131,29 @@ func (m *SessionRepository) GetByIDWithMessages(
 	return m.mapToDomain(&model), messages, nil
 }
 
+func (m *SessionRepository) GetRecentMessages(ctx context.Context, sessionID string, limit int) ([]message.Message, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+
+	var rows []*models.Message
+	err := m.db.NewSelect().
+		Model(&rows).
+		Where("session = ?", sessionID).
+		OrderExpr("created_at DESC").
+		Limit(int64(limit)).
+		Scan(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
+		rows[i], rows[j] = rows[j], rows[i]
+	}
+
+	return DecodeMessages(rows)
+}
+
 func (m *SessionRepository) ListByType(ctx context.Context, sessionType domains.SessionType) ([]*domains.Session, error) {
 	var stored []models.Session
 	query := m.db.NewSelect().Model(&stored).OrderExpr("created_at ASC, id ASC")

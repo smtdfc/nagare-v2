@@ -58,6 +58,18 @@ func TestMessageRepository_CreateBatch_EmptyAndInvalid(t *testing.T) {
 	assert.Error(t, repo.CreateBatch(ctx, sessionID, []message.Message{&message.TextMessage{Content: "missing id"}}))
 }
 
+func TestDecodeMessages_AgentInvocationError(t *testing.T) {
+	original := message.NewAgentInvocationErrorMessage("failed")
+	rows := []*models.Message{{ID: original.ID, Type: string(original.GetType()), Content: `{"ID":"` + original.ID + `","Type":"AgentInvocationError","Error":"failed"}`}}
+
+	decoded, err := DecodeMessages(rows)
+	require.NoError(t, err)
+	require.Len(t, decoded, 1)
+	got, ok := decoded[0].(*message.AgentInvocationErrorMessage)
+	require.True(t, ok)
+	assert.Equal(t, "failed", got.Error)
+}
+
 func TestDecodeMessages_RejectsUnknownAndMalformedRows(t *testing.T) {
 	_, _, _ = newMessageTestRepository(t)
 
