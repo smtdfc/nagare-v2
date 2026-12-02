@@ -13,6 +13,7 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/database"
 	"github.com/smtdfc/nagare/core/datastore/database/repositories"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	"github.com/smtdfc/nagare/core/eventbus"
 	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/core/settings"
 	"github.com/smtdfc/nagare/core/transport/http/controllers"
@@ -43,7 +44,9 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 		repositories.NewMessageRepository(db),
 		sessionMgr,
 	)
-	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr, conversationMgr)
+	bus := eventbus.ProvideEventBus()
+	t.Cleanup(bus.Close)
+	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr, conversationMgr, bus)
 	sessionController := controllers.NewSessionController(sessionService)
 	kvRepo := repositories.NewKVRepository(db)
 	settingMgr := settings.NewSettingManager(logger.NewLogger(), kvRepo, manager)
@@ -92,6 +95,19 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	require.NoError(t, json.NewDecoder(createSessionResponse.Body).Decode(&sessionPayload))
 	id := sessionPayload.Data.Session.ID
 	require.NotEmpty(t, id)
+
+	sendRequest := httptest.NewRequest(string(rest.SendMessageMethod), "/api/v1/sessions/"+id+"/send", strings.NewReader(`{"message":{"text":"hello"}}`))
+	sendRequest.Header.Set("Content-Type", "application/json")
+	sendResponse, err := app.Test(sendRequest)
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusOK, sendResponse.StatusCode)
+	var sendPayload struct {
+		Data struct {
+			InvokeID string `json:"invoke_id"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.NewDecoder(sendResponse.Body).Decode(&sendPayload))
+	assert.NotEmpty(t, sendPayload.Data.InvokeID)
 
 	messages := []message.Message{
 		message.NewTextMessage("first", message.User),

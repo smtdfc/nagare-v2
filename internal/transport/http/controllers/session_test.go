@@ -14,6 +14,7 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/database/repositories"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	"github.com/smtdfc/nagare/core/domains"
+	"github.com/smtdfc/nagare/core/eventbus"
 	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/core/transport/http/services"
@@ -43,12 +44,14 @@ func newTestSessionController(t *testing.T) (*SessionController, *bun.DB) {
 		repositories.NewMessageRepository(db),
 		manager,
 	)
-	service := services.NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr)
+	bus := eventbus.ProvideEventBus()
+	t.Cleanup(bus.Close)
+	service := services.NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus)
 	return NewSessionController(service), db
 }
 
 func TestNewSessionController(t *testing.T) {
-	service := services.NewSessionService(mappers.NewSessionMapper(), nil, nil)
+	service := services.NewSessionService(mappers.NewSessionMapper(), nil, nil, eventbus.ProvideEventBus())
 	controller := NewSessionController(service)
 
 	require.NotNil(t, controller)
@@ -149,6 +152,28 @@ func TestSessionController_GetHistory_Cursor(t *testing.T) {
 	assert.Equal(t, session.ID, payload.Data.Conversation.Session.ID)
 	require.Len(t, payload.Data.Conversation.Messages, 1)
 	assert.Equal(t, "second", payload.Data.Conversation.Messages[0].Content)
+}
+
+func TestSessionController_SendMessage(t *testing.T) {
+	controller, db := newTestSessionController(t)
+	session := &domains.Session{Title: "Chat", Type: domains.UserSession}
+	require.NoError(t, repositories.NewSessionRepository(db).Create(t.Context(), session))
+
+	app := fiber.New()
+	app.Post("/sessions/:id/send", controller.SendMessage)
+	request := httptest.NewRequest("POST", "/sessions/"+session.ID+"/send", strings.NewReader(`{"message":{"text":"hello"}}`))
+	request.Header.Set("Content-Type", "application/json")
+	response, err := app.Test(request)
+
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusOK, response.StatusCode)
+	var payload struct {
+		Data struct {
+			InvokeID string `json:"invoke_id"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.NewDecoder(response.Body).Decode(&payload))
+	assert.NotEmpty(t, payload.Data.InvokeID)
 }
 
 func TestSessionController_List(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	"github.com/smtdfc/nagare/core/domains"
 	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/eventbus"
 	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/pkgs/dtos/rest"
@@ -40,13 +41,15 @@ func newTestSessionService(t *testing.T) (*SessionService, *bun.DB) {
 		repositories.NewMessageRepository(db),
 		manager,
 	)
-	return NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr), db
+	bus := eventbus.ProvideEventBus()
+	t.Cleanup(bus.Close)
+	return NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus), db
 }
 
 func TestNewSessionService(t *testing.T) {
 	mapper := mappers.NewSessionMapper()
 	manager := conversation.NewSessionManager(logger.NewLogger(), nil, nil)
-	service := NewSessionService(mapper, manager, nil)
+	service := NewSessionService(mapper, manager, nil, eventbus.ProvideEventBus())
 
 	require.NotNil(t, service)
 	assert.Same(t, mapper, service.sessionMapper)
@@ -137,6 +140,54 @@ func TestSessionService_GetHistory_BadRequestAndMissingSession(t *testing.T) {
 	assert.Equal(t, apperrors.ErrBadRequest, err)
 
 	response, err = service.GetHistory(ctx, &rest.GetHistoryRequest{ID: "missing"})
+	assert.Nil(t, response)
+	assert.Equal(t, apperrors.ErrSessionNotFound, err)
+}
+
+func TestSessionService_SendMessagePublishesConversationEvent(t *testing.T) {
+	service, _ := newTestSessionService(t)
+	created, err := service.CreateSession(context.Background(), &rest.CreateSessionRequest{
+		Session: rest.SessionCreate{Title: "Chat"},
+	})
+	require.NoError(t, err)
+
+	var published eventbus.SendConversationMessage
+	called := false
+	subscription, err := service.eventBus.Subscribe(eventbus.SendConversationMessageEvent, func(payload any) {
+		envelope, ok := payload.(eventbus.Payload)
+		require.True(t, ok)
+		data, decodeErr := eventbus.DecodePayload[eventbus.SendConversationMessage](envelope)
+		require.NoError(t, decodeErr)
+		published = data
+		called = true
+	})
+	require.NoError(t, err)
+	t.Cleanup(subscription.Unsubscribe)
+
+	response, err := service.SendMessage(context.Background(), &rest.SendMessageRequest{
+		ID:      created.Session.ID,
+		Message: rest.InputMessage{Text: "hello"},
+	})
+
+	require.NoError(t, err)
+	require.NotNil(t, response)
+	assert.NotEmpty(t, response.InvokeID)
+	assert.True(t, called)
+	assert.Equal(t, response.InvokeID, published.InvokeID)
+	assert.Equal(t, created.Session.ID, published.SessionID)
+	assert.Equal(t, eventbus.ConversationRoleUser, published.Role)
+	require.Len(t, published.Message, 1)
+	assert.Equal(t, "hello", published.Message[0].(*message.TextMessage).Content)
+}
+
+func TestSessionService_SendMessageRejectsMissingSession(t *testing.T) {
+	service, _ := newTestSessionService(t)
+
+	response, err := service.SendMessage(context.Background(), &rest.SendMessageRequest{
+		ID:      "missing-session",
+		Message: rest.InputMessage{Text: "hello"},
+	})
+
 	assert.Nil(t, response)
 	assert.Equal(t, apperrors.ErrSessionNotFound, err)
 }
