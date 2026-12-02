@@ -5,6 +5,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/smtdfc/nagare/core/conversation"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	"github.com/smtdfc/nagare/core/transport"
 	"github.com/smtdfc/nagare/pkgs/logger"
@@ -14,8 +15,10 @@ import (
 type Entrypoint struct {
 	gateway            *transport.Gateway
 	dataDirInitializer *filesystem.DataDirInitializer
+	conversationWorker *conversation.Worker
 	db                 *bun.DB
-	Logger             *logger.Logger
+
+	Logger *logger.Logger
 }
 
 func (e *Entrypoint) Start() error {
@@ -27,6 +30,9 @@ func (e *Entrypoint) Start() error {
 	if err != nil {
 		return err
 	}
+
+	e.Logger.Info("Starting conversation worker")
+	e.conversationWorker.Do()
 
 	e.Logger.Info("Starting gateway")
 	e.gateway.Start()
@@ -48,11 +54,12 @@ func (e *Entrypoint) Shutdown() error {
 
 // @Injectable
 // @Root
-func Run(dataDirInitializer *filesystem.DataDirInitializer, db *bun.DB, logger *logger.Logger, gateway *transport.Gateway) *Entrypoint {
+func Run(dataDirInitializer *filesystem.DataDirInitializer, db *bun.DB, logger *logger.Logger, gateway *transport.Gateway, conversationWorker *conversation.Worker) *Entrypoint {
 	return &Entrypoint{
 		dataDirInitializer: dataDirInitializer,
 		db:                 db,
 		Logger:             logger,
 		gateway:            gateway,
+		conversationWorker: conversationWorker,
 	}
 }

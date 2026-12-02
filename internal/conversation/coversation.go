@@ -37,7 +37,7 @@ func (m *ConversationManager) AddBatchMessages(ctx context.Context, sessionID st
 
 	if err := m.messageRepo.CreateBatch(ctx, sessionID, messages); err != nil {
 		m.logError("add batch messages failed", "err", err, "session_id", sessionID, "count", len(messages))
-		return apperrors.ErrAddMessagesFailed
+		return apperrors.ErrSaveMessagesFailed
 	}
 
 	return nil

@@ -13,6 +13,8 @@ import (
 	"github.com/smtdfc/nagare/pkgs/message"
 )
 
+const prepareMessageLimit = 40
+
 type SessionManager struct {
 	logger      *logger.Logger
 	sessionRepo *repositories.SessionRepository
@@ -136,6 +138,24 @@ func (m *SessionManager) GetPluginSessionWithMessages(
 	cursor *string,
 ) (*domains.Session, []message.Message, error) {
 	return m.getSessionWithMessages(ctx, id, cursor, domains.PluginSession)
+}
+
+func (m *SessionManager) prepareConversation(ctx context.Context, sessionID string) (*domains.Conversation, error) {
+	session, err := m.getSession(ctx, sessionID, "")
+	if err != nil {
+		return nil, err
+	}
+
+	messages, err := m.sessionRepo.GetRecentMessages(ctx, sessionID, prepareMessageLimit)
+	if err != nil {
+		m.logError("get recent messages failed", "err", err, "id", sessionID)
+		return nil, apperrors.ErrGetHistoryFailed
+	}
+
+	return &domains.Conversation{
+		Session:  session,
+		Messages: messages,
+	}, nil
 }
 
 func (m *SessionManager) listSessions(ctx context.Context, sessionType domains.SessionType) ([]*domains.Session, error) {
