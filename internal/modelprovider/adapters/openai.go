@@ -10,8 +10,11 @@ import (
 	"github.com/openai/openai-go/v3/option"
 	"github.com/openai/openai-go/v3/packages/param"
 	"github.com/openai/openai-go/v3/responses"
+	apperrors "github.com/smtdfc/nagare/core/errors"
 	errors "github.com/smtdfc/nagare/core/errors"
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
+	"github.com/smtdfc/nagare/core/tool/base"
+	"github.com/smtdfc/nagare/core/utils"
 
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
@@ -85,14 +88,57 @@ func (o *OpenAIAdapter) toProviderMessage(msg message.Message) (responses.Respon
 				Arguments: t.RawArguments,
 			},
 		}, nil
+
+	case *message.ToolCallResultMessage:
+		return responses.ResponseInputItemUnionParam{
+			OfFunctionCallOutput: &responses.ResponseInputItemFunctionCallOutputParam{
+				Output: responses.ResponseInputItemFunctionCallOutputOutputUnionParam{
+					OfString: param.NewOpt(t.Result),
+				},
+				CallID: param.NewOpt(t.CallID),
+				Name:   param.NewOpt(t.Name),
+			},
+		}, nil
 	}
 
 	return responses.ResponseInputItemUnionParam{}, nil
 }
 
-// Invoke implements [  Adapter].
+func (o *OpenAIAdapter) TransformToolDeclarations(tools []base.ITool[any, any]) ([]responses.ToolUnionParam, error) {
+	toolParams := make([]responses.ToolUnionParam, len(tools))
+
+	for i, t := range tools {
+		params, err := utils.UnmarshalJson[map[string]any](t.GetArgSchema())
+
+		if err != nil {
+			return nil, apperrors.ErrToolArgsSchemaMalformed
+		}
+
+		toolParams[i] = responses.ToolUnionParam{
+			OfFunction: &responses.FunctionToolParam{
+				Name:        t.GetName(),
+				Description: openai.String(t.GetDescription()),
+				Parameters:  *params,
+			},
+		}
+	}
+	return toolParams, nil
+}
+
+// Invoke implements [Adapter].
 func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, config *InvokeConfig) (messageutils.MessageChannel, error) {
 	outputChannel := make(chan message.Message)
+	var listTool = make([]responses.ToolUnionParam, 0, 0)
+	if config.Tools != nil {
+		t, err := o.TransformToolDeclarations(config.Tools)
+		if err != nil {
+			o.logger.Error("TransformToolDeclarations error", "error", err)
+			return nil, err
+		}
+
+		listTool = t
+	}
+
 	messages := make([]responses.ResponseInputItemUnionParam, 0, len(inputs))
 	for _, msg := range inputs {
 		t, err := o.toProviderMessage(msg)
@@ -110,7 +156,7 @@ func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, co
 			Input: responses.ResponseNewParamsInputUnion{
 				OfInputItemList: messages,
 			},
-			//Tools:       listTool,
+			Tools:       listTool,
 			Temperature: param.NewOpt(0.1),
 			TopP:        param.NewOpt(0.9),
 		})

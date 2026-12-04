@@ -4,11 +4,13 @@ import (
 	"context"
 
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
+	"github.com/smtdfc/nagare/core/tool/base"
 	"github.com/smtdfc/nagare/pkgs/message"
 )
 
 type InvokeConfig struct {
 	Model string
+	Tools []base.ITool[any, any]
 }
 
 type Adapter interface {
