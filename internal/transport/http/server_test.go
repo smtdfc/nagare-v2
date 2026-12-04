@@ -45,6 +45,14 @@ func TestNewServer_AllowsNilConfigAndLogger(t *testing.T) {
 	assert.Nil(t, server.logger)
 }
 
+func TestNewServer_AllowsNilRouteInitializer(t *testing.T) {
+	app := fiber.New()
+	server := NewServer(app, nil, nil, nil)
+
+	require.NotNil(t, server)
+	assert.Same(t, app, server.FiberApp)
+}
+
 func newTestRouteInitializer() *routes.RouteInitializer {
 	return routes.NewRouterInitializer(
 		controllers.NewModelProviderController(nil),

@@ -91,7 +91,9 @@ func ProvideFiberApp(config *configuration.Configuration) *fiber.App {
 
 // @Injectable
 func NewServer(app *fiber.App, config *configuration.Configuration, logger *logger.Logger, initializer *routes.RouteInitializer) *Server {
-	initializer.Init(app)
+	if initializer != nil {
+		initializer.Init(app)
+	}
 	return &Server{
 		FiberApp: app,
 		config:   config,
