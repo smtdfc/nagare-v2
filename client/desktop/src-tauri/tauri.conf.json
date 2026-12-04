@@ -12,9 +12,10 @@
   "app": {
     "windows": [
       {
-        "title": "nagare-desktop-app",
+        "title": "Nagare Desktop",
         "width": 800,
-        "height": 600
+        "height": 600,
+        "maximized": true
       }
     ],
     "security": {

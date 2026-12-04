@@ -19,6 +19,7 @@
         "sqlitedialect",
         "sqliteshim",
         "stdhttp",
+        "tauri",
         "uptrace",
         "VARCHAR"
     ]
