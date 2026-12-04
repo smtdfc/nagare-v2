@@ -49,6 +49,32 @@ func TestMessageRepository_CreateBatchAndDecode(t *testing.T) {
 	assert.Equal(t, "thinking", decoded[1].(*message.ReasoningMessage).Content)
 }
 
+func TestMessageRepository_RoundTripsToolCallAndResult(t *testing.T) {
+	repo, _, sessionID := newMessageTestRepository(t)
+	ctx := context.Background()
+	call := message.NewToolCallMessage("call-1", "lookup", `{"q":"x"}`)
+	result := message.NewToolCallResultMessage("call-1", "lookup", `{"answer":"42"}`, false)
+
+	require.NoError(t, repo.CreateBatch(ctx, sessionID, []message.Message{call, result}))
+	rows := []*models.Message{}
+	err := repo.db.NewSelect().Model(&rows).Where("session = ?", sessionID).OrderExpr("created_at ASC").Scan(ctx)
+	require.NoError(t, err)
+	decoded, err := DecodeMessages(rows)
+	require.NoError(t, err)
+	require.Len(t, decoded, 2)
+
+	gotCall, ok := decoded[0].(*message.ToolCallMessage)
+	require.True(t, ok)
+	assert.Equal(t, "call-1", gotCall.CallID)
+	assert.Equal(t, `{"q":"x"}`, gotCall.RawArguments)
+
+	gotResult, ok := decoded[1].(*message.ToolCallResultMessage)
+	require.True(t, ok)
+	assert.Equal(t, "call-1", gotResult.CallID)
+	assert.Equal(t, `{"answer":"42"}`, gotResult.Result)
+	assert.False(t, gotResult.IsError)
+}
+
 func TestMessageRepository_CreateBatch_EmptyAndInvalid(t *testing.T) {
 	repo, _, sessionID := newMessageTestRepository(t)
 	ctx := context.Background()

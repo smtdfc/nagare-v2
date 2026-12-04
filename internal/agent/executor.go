@@ -8,6 +8,7 @@ import (
 	"github.com/smtdfc/nagare/core/execution"
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
 	modelprovider "github.com/smtdfc/nagare/core/modelprovider/adapters"
+	"github.com/smtdfc/nagare/core/tool/base"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 )
@@ -15,9 +16,10 @@ import (
 const maxIteration = 20
 
 type Executor struct {
-	ctx         *execution.Context
-	outputChan  messageutils.MessageChannel
-	adapter     modelprovider.Adapter
+	ctx        *execution.Context
+	outputChan messageutils.MessageChannel
+	adapter    modelprovider.Adapter
+
 	config      *InvokeConfig
 	state       *State
 	logger      *logger.Logger
@@ -73,8 +75,14 @@ func (e *Executor) startTurn() error {
 		return errors.ErrAgentLoopMaxIterations
 	}
 
+	tools := make([]base.ITool[any, any], 0)
+	if e.ctx.ToolMgr != nil {
+		tools = e.ctx.ToolMgr.GetRegistry().GetToolList()
+	}
+
 	stream, err := e.adapter.Invoke(e.ctx, e.state.Capture(), &modelprovider.InvokeConfig{
 		Model: e.config.Model,
+		Tools: tools,
 	})
 	if err != nil {
 		return err
@@ -140,15 +148,34 @@ func (e *Executor) Start() error {
 }
 
 func (e *Executor) executeTools() {
-	for _, call := range e.state.ToolCalls {
-		select {
-		case <-e.ctx.Done():
-			e.logger.Info("tool execution canceled", "reason", e.ctx.Err())
-			return
-		default:
-		}
+	if e.ctx.ToolMgr != nil {
+		toolMgr := e.ctx.ToolMgr
+		for _, call := range e.state.ToolCalls {
+			select {
+			case <-e.ctx.Done():
+				e.logger.Info("tool execution canceled", "reason", e.ctx.Err(), "call_id", call.CallID, "tool_name", call.Name)
+				return
+			default:
+				e.logger.Info("calling tool", "call_id", call.CallID, "tool_name", call.Name)
+				isSuccess := true
+				result, err := toolMgr.Call(e.ctx, &call)
+				if err != nil {
+					e.logger.Info("tool error", "reason", err, "call_id", call.CallID, "tool_name", call.Name)
+					result = err.Error()
+					isSuccess = false
+				}
 
-		e.logger.Warn("tool execution is not implemented", "tool", call.Name, "call_id", call.CallID)
+				toolResultMessage := message.NewToolCallResultMessage(
+					call.CallID,
+					call.Name,
+					result,
+					!isSuccess,
+				)
+
+				e.outputChan <- toolResultMessage
+				e.state.AppendMessages([]message.Message{toolResultMessage})
+			}
+		}
 	}
 }
 

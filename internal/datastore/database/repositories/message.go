@@ -50,6 +50,8 @@ func decodeMessage(model *models.Message) (message.Message, error) {
 		msg = &message.ResponseFailedMessage{}
 	case message.ToolCall:
 		msg = &message.ToolCallMessage{}
+	case message.ToolCallResult:
+		msg = &message.ToolCallResultMessage{}
 	case message.Reasoning:
 		msg = &message.ReasoningMessage{}
 	default:

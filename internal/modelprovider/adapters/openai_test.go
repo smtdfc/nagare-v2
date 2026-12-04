@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -9,12 +10,26 @@ import (
 
 	"github.com/openai/openai-go/v3/responses"
 	errors "github.com/smtdfc/nagare/core/errors"
-
+	"github.com/smtdfc/nagare/core/tool/base"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+type stubTool struct {
+	name        string
+	description string
+	argSchema   string
+}
+
+func (s *stubTool) GetName() string                 { return s.name }
+func (s *stubTool) GetDescription() string          { return s.description }
+func (s *stubTool) GetArgSchema() string            { return s.argSchema }
+func (s *stubTool) GetCategories() []base.ToolCategory { return nil }
+func (s *stubTool) Execute(context.Context, string) (string, error) {
+	return "{}", nil
+}
 
 func TestNewOpenAIAdapter(t *testing.T) {
 	logger := logger.NewLogger()
@@ -70,6 +85,15 @@ func TestOpenAIAdapter_toProviderMessage(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, responses.ResponseInputItemUnionParam{}, out)
+	})
+
+	t.Run("tool result becomes function call output", func(t *testing.T) {
+		out, err := adp.toProviderMessage(message.NewToolCallResultMessage("call-1", "lookup", `{"answer":"42"}`, false))
+
+		require.NoError(t, err)
+		require.NotNil(t, out.OfFunctionCallOutput, "tool call result must map to a function_call_output item")
+		assert.Equal(t, "call-1", out.OfFunctionCallOutput.CallID.Value)
+		assert.Equal(t, `{"answer":"42"}`, out.OfFunctionCallOutput.Output.OfString.Value)
 	})
 }
 
@@ -158,6 +182,76 @@ func TestOpenAIAdapter_Invoke_NotFoundError(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, message.ResponseFailed, got[0].GetType())
 	assert.Equal(t, errors.ErrModelNotFound.Error(), got[0].(*message.ResponseFailedMessage).Error)
+}
+
+func TestOpenAIAdapter_TransformToolDeclarations(t *testing.T) {
+	adp := NewOpenAIAdapter("", "", logger.NewLogger())
+
+	params, err := adp.TransformToolDeclarations([]base.ITool[any, any]{
+		&stubTool{name: "lookup", description: "find things", argSchema: `{"type":"object","properties":{"q":{"type":"string"}}}`},
+	})
+	require.NoError(t, err)
+	require.Len(t, params, 1)
+
+	fn := params[0].OfFunction
+	require.NotNil(t, fn)
+	assert.Equal(t, "lookup", fn.Name)
+	assert.Equal(t, "find things", fn.Description.Value)
+	assert.Equal(t, "object", fn.Parameters["type"])
+	assert.Contains(t, fn.Parameters, "properties")
+}
+
+func TestOpenAIAdapter_TransformToolDeclarations_MalformedSchema(t *testing.T) {
+	adp := NewOpenAIAdapter("", "", logger.NewLogger())
+
+	_, err := adp.TransformToolDeclarations([]base.ITool[any, any]{
+		&stubTool{name: "lookup", description: "find things", argSchema: `not-json`},
+	})
+	require.Error(t, err)
+	assert.ErrorIs(t, err, errors.ErrToolArgsSchemaMalformed)
+}
+
+func TestOpenAIAdapter_Invoke_SendsToolDeclarations(t *testing.T) {
+	seenRequest := make(chan map[string]any, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer r.Body.Close()
+		body := make(map[string]any)
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		seenRequest <- body
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, `data: {"type":"response.output_text.delta","delta":"done"}
+
+`)
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	adp := NewOpenAIAdapter(server.URL, "test-key", logger.NewLogger())
+	tools := []base.ITool[any, any]{
+		&stubTool{name: "lookup", description: "find things", argSchema: `{"type":"object"}`},
+	}
+
+	channel, err := adp.Invoke(
+		context.Background(),
+		[]message.Message{message.NewTextMessage("question", message.User)},
+		&InvokeConfig{Model: "test-model", Tools: tools},
+	)
+	require.NoError(t, err)
+	for range channel {
+	}
+
+	var toolsInRequest []map[string]any
+	select {
+	case req := <-seenRequest:
+		raw, _ := json.Marshal(req["tools"])
+		require.NoError(t, json.Unmarshal(raw, &toolsInRequest))
+	default:
+		t.Fatal("did not observe the provider request")
+	}
+	require.Len(t, toolsInRequest, 1)
+	assert.Equal(t, "lookup", toolsInRequest[0]["name"])
 }
 
 func newSSEServer(t *testing.T, status int, events []string) *httptest.Server {
