@@ -19,6 +19,7 @@ import (
 	"github.com/smtdfc/nagare/core/eventbus"
 	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/core/queues"
+	"github.com/smtdfc/nagare/core/tool"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
@@ -54,7 +55,7 @@ func newTestWorker(t *testing.T, providerURL string, poolSize int) (*Worker, *ev
 	t.Cleanup(chunkQueue.Close)
 	pool := agent.NewAgentPool(&configuration.Configuration{AgentPoolSize: poolSize}, log)
 	registry := NewInvocationRegistry()
-	worker := NewWorker(log, bus, registry, pool, providerMgr, sessionMgr, conversationMgr, chunkQueue)
+	worker := NewWorker(log, bus, registry, pool, providerMgr, sessionMgr, conversationMgr, chunkQueue, tool.NewToolManager())
 	return worker, bus, sessionMgr, registry, pool, provider, db
 }
 

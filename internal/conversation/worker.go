@@ -10,6 +10,7 @@ import (
 	"github.com/smtdfc/nagare/core/execution"
 	"github.com/smtdfc/nagare/core/modelprovider"
 	"github.com/smtdfc/nagare/core/queues"
+	"github.com/smtdfc/nagare/core/tool"
 
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
@@ -22,6 +23,7 @@ type Worker struct {
 	modelProviderMgr   *modelprovider.Manager
 	sessionMgr         *SessionManager
 	conversationMgr    *ConversationManager
+	toolMgr            *tool.Manager
 	agentPool          *agent.Pool
 
 	conversationMessageQueue queues.ConversationMessageQueue
@@ -87,7 +89,7 @@ func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data
 	}
 	defer w.invocationRegistry.FinishInvocation(invocation)
 
-	executeCtx := execution.NewContext(invocation.Context)
+	executeCtx := execution.NewContext(invocation.Context).WithToolManager(w.toolMgr)
 	for _, input := range data.Message {
 		input.SetInvokeID(data.InvokeID)
 		emit(input)
@@ -146,6 +148,7 @@ func NewWorker(
 	sessionMgr *SessionManager,
 	conversationMgr *ConversationManager,
 	conversationMessageQueue queues.ConversationMessageQueue,
+	toolMgr *tool.Manager,
 ) *Worker {
 	return &Worker{
 		logger:                   log,
@@ -156,5 +159,6 @@ func NewWorker(
 		sessionMgr:               sessionMgr,
 		conversationMgr:          conversationMgr,
 		conversationMessageQueue: conversationMessageQueue,
+		toolMgr:                  toolMgr,
 	}
 }
