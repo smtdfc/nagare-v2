@@ -14,6 +14,7 @@ import (
 	httptransport "github.com/smtdfc/nagare/core/transport/http"
 	"github.com/smtdfc/nagare/core/transport/http/controllers"
 	"github.com/smtdfc/nagare/core/transport/http/routes"
+	"github.com/smtdfc/nagare/core/tool"
 	ws "github.com/smtdfc/nagare/core/transport/websocket"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/stretchr/testify/assert"
@@ -47,7 +48,7 @@ func newTestEntrypoint(t *testing.T) *Entrypoint {
 	)
 	gateway := transport.NewGateway(server, nil)
 	conversationQueue := queues.NewConversationMessageQueue()
-	worker := conversation.NewWorker(log, nil, nil, nil, nil, nil, nil, conversationQueue)
+	worker := conversation.NewWorker(log, nil, nil, nil, nil, nil, nil, conversationQueue, tool.NewToolManager())
 	websocketWorker := ws.NewWebsocketWorker(conversationQueue, nil, log)
 	entry := Run(initializer, websocketWorker, db, log, gateway, worker)
 	require.NotNil(t, entry)
