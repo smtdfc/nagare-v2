@@ -10,6 +10,7 @@ import (
 	"github.com/smtdfc/nagare/core/execution"
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
 	"github.com/smtdfc/nagare/core/modelprovider/adapters"
+	"github.com/smtdfc/nagare/core/tool"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
@@ -147,6 +148,102 @@ func TestExecutor_Start_ContinuesAfterToolCall(t *testing.T) {
 	assert.Equal(t, message.Text, calls[1][0].GetType())
 	assert.Equal(t, message.ToolCall, calls[1][1].GetType())
 	assert.Len(t, state.Capture(), 3)
+}
+
+func TestExecutor_Start_ExecutesToolCall(t *testing.T) {
+	toolMgr := tool.NewToolManager()
+	toolMgr.GetRegistry().Register(
+		&stubTool{
+			name:          "lookup",
+			executeResult: `{"answer":"42"}`,
+		},
+		false,
+	)
+
+	state := NewState()
+	adapter := &fakeAdapter{
+		turns: [][]message.Message{
+			{
+				message.NewTextMessage("thinking", message.Agent),
+				message.NewToolCallMessage("call-1", "lookup", `{"q":"x"}`),
+			},
+			{message.NewTextMessage("final", message.Agent)},
+		},
+	}
+	outputChan := make(messageutils.MessageChannel)
+	e := NewExecutor(execution.NewContext(context.Background()).WithToolManager(toolMgr), logger.NewLogger()).
+		WithAdapter(adapter).
+		WithState(state).
+		WithConfig(&InvokeConfig{Model: "test-model"}).
+		WithChannel(outputChan)
+
+	go e.Start()
+	for range outputChan {
+	}
+
+	calls := adapter.CallInputs()
+	require.Len(t, calls, 2, "a tool call must trigger a second model turn")
+	// The second turn must carry the recorded tool call plus its result.
+	require.Len(t, calls[1], 3)
+	assert.Equal(t, message.Text, calls[1][0].GetType())
+	assert.Equal(t, message.ToolCall, calls[1][1].GetType())
+	result, ok := calls[1][2].(*message.ToolCallResultMessage)
+	require.True(t, ok, "tool result must be recorded before the next turn")
+	assert.Equal(t, "call-1", result.CallID)
+	assert.Equal(t, "lookup", result.Name)
+	assert.Equal(t, `{"answer":"42"}`, result.Result)
+	assert.False(t, result.IsError)
+}
+
+func TestExecutor_Start_ExecutesUnknownToolCall(t *testing.T) {
+	state := NewState()
+	adapter := &fakeAdapter{
+		turns: [][]message.Message{
+			{
+				message.NewToolCallMessage("call-1", "missing-tool", "{}"),
+			},
+			{message.NewTextMessage("final", message.Agent)},
+		},
+	}
+	outputChan := make(messageutils.MessageChannel)
+	e := NewExecutor(execution.NewContext(context.Background()).WithToolManager(tool.NewToolManager()), logger.NewLogger()).
+		WithAdapter(adapter).
+		WithState(state).
+		WithConfig(&InvokeConfig{Model: "test-model"}).
+		WithChannel(outputChan)
+
+	go e.Start()
+	for range outputChan {
+	}
+
+	calls := adapter.CallInputs()
+	require.Len(t, calls, 2)
+	require.Len(t, calls[1], 2)
+	result, ok := calls[1][1].(*message.ToolCallResultMessage)
+	require.True(t, ok, "an unresolvable tool call must still yield a result message")
+	assert.True(t, result.IsError)
+	assert.NotEmpty(t, result.Result)
+}
+
+func TestExecutor_PassesToolsToAdapter(t *testing.T) {
+	state := NewState()
+	adapter := &toolRecordingAdapter{
+		turns: [][]message.Message{{message.NewTextMessage("final", message.Agent)}},
+	}
+	toolMgr := tool.NewToolManager()
+	outputChan := make(messageutils.MessageChannel)
+	e := NewExecutor(execution.NewContext(context.Background()).WithToolManager(toolMgr), logger.NewLogger()).
+		WithAdapter(adapter).
+		WithState(state).
+		WithConfig(&InvokeConfig{Model: "test-model"}).
+		WithChannel(outputChan)
+
+	go e.Start()
+	for range outputChan {
+	}
+
+	require.Len(t, adapter.seenTools, 1)
+	assert.NotNil(t, adapter.seenTools[0])
 }
 
 func TestExecutor_Start_AdapterError(t *testing.T) {
