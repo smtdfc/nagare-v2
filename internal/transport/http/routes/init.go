@@ -14,6 +14,10 @@ type RouteInitializer struct {
 }
 
 func (r *RouteInitializer) Init(app *fiber.App) {
+	utils.RegisterRoute(app, rest.GET, "/health", func(c fiber.Ctx) error {
+		return c.Status(200).Send([]byte("OK"))
+	})
+
 	utils.RegisterRoute(app, rest.AddModelProviderMethod, rest.AddModelProviderEndpoint, r.modelProviderController.Add)
 	utils.RegisterRoute(app, rest.ListModelProvidersMethod, rest.ListModelProvidersEndpoint, r.modelProviderController.List)
 	utils.RegisterRoute(app, rest.GetModelProviderMethod, rest.GetModelProviderEndpoint, r.modelProviderController.Get)
