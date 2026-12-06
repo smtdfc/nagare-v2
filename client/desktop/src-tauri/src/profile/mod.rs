@@ -1,2 +1,2 @@
-pub(crate) mod manager;
-pub(crate) mod profile;
+pub mod manager;
+pub mod profile;

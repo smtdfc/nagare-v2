@@ -189,7 +189,7 @@ pub fn run() {
         .expect("error while running application");
 }
 
-mod kv;
-mod proc;
-mod profile;
-mod utils;
+pub mod kv;
+pub mod proc;
+pub mod profile;
+pub mod utils;

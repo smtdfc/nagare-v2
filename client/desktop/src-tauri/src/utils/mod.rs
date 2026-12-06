@@ -3,6 +3,7 @@ use std::{fs, io::ErrorKind, path::Path};
 use anyhow::{Context, Result};
 use serde::{Serialize, de::DeserializeOwned};
 
+#[allow(unused)]
 pub fn load_or_create_json<T>(path: impl AsRef<Path>) -> Result<T>
 where
     T: DeserializeOwned + Serialize + Default,
@@ -29,6 +30,7 @@ where
     }
 }
 
+#[allow(unused)]
 pub fn save_json<T: Serialize>(path: impl AsRef<Path>, value: &T) -> Result<()> {
     let path = path.as_ref();
 
