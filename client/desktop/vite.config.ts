@@ -1,14 +1,41 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-
-// @ts-expect-error type error without @types/node package
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import path from "node:path";
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [tailwindcss(), react()],
+  plugins: [
+    tanstackRouter({
+      target: "react",
+      autoCodeSplitting: true,
+      routesDirectory: path.resolve(import.meta.dirname, "../ui/src/routes"),
+      generatedRouteTree: path.resolve(
+        import.meta.dirname,
+        "../ui/src/routeTree.gen.ts",
+      ),
+    }),
+    tailwindcss(),
+    react(),
+  ],
+
+  resolve: {
+    alias: {
+      "@": path.resolve(import.meta.dirname, "../ui/src"),
+    },
+  },
+
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(import.meta.dirname, "index.html"),
+        splashscreen: path.resolve(import.meta.dirname, "splashscreen.html"),
+      },
+    },
+  },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
