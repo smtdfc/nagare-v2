@@ -9,6 +9,8 @@
         "internaleventbus",
         "invopop",
         "jsonschema",
+        "jwtlib",
+        "keypair",
         "libeventbus",
         "messageutils",
         "mldsa",
