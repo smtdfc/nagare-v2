@@ -4,6 +4,8 @@ use (
 	./internal
 	./pkgs/dtos
 	./pkgs/eventbus
+	./pkgs/jwt
+	./pkgs/keypair
 	./pkgs/logger
 	./pkgs/message
 	./pkgs/queue

@@ -10,11 +10,11 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/database"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	"github.com/smtdfc/nagare/core/queues"
+	"github.com/smtdfc/nagare/core/tool"
 	"github.com/smtdfc/nagare/core/transport"
 	httptransport "github.com/smtdfc/nagare/core/transport/http"
 	"github.com/smtdfc/nagare/core/transport/http/controllers"
 	"github.com/smtdfc/nagare/core/transport/http/routes"
-	"github.com/smtdfc/nagare/core/tool"
 	ws "github.com/smtdfc/nagare/core/transport/websocket"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/stretchr/testify/assert"
@@ -44,6 +44,7 @@ func newTestEntrypoint(t *testing.T) *Entrypoint {
 			controllers.NewModelProviderController(nil),
 			controllers.NewSessionController(nil),
 			controllers.NewSettingController(nil),
+			controllers.NewAuthController(nil),
 		),
 	)
 	gateway := transport.NewGateway(server, nil)
