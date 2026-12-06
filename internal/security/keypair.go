@@ -1,35 +1,18 @@
 package security
 
 import (
-	"crypto/mldsa"
 	"os"
 	"path/filepath"
 
 	"github.com/smtdfc/nagare/core/configuration"
 	"github.com/smtdfc/nagare/core/utils"
+	"github.com/smtdfc/nagare/pkgs/keypair"
 )
 
-type KeyPair struct {
-	Public  []byte
-	Private []byte
-}
+type KeyPair = keypair.Pair
 
 type KeyManager struct {
 	keyStorePath string
-}
-
-func (k *KeyManager) generate() (*KeyPair, error) {
-	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
-	if err != nil {
-		return nil, err
-	}
-
-	publicKey := privateKey.PublicKey()
-
-	return &KeyPair{
-		Public:  privateKey.Bytes(),
-		Private: publicKey.Bytes(),
-	}, nil
 }
 
 func (k *KeyManager) getPaths(name string) (string, string, string) {
@@ -42,17 +25,15 @@ func (k *KeyManager) getPaths(name string) (string, string, string) {
 
 func (k *KeyManager) Save(name string, keyPair *KeyPair) error {
 	_, pubKeyPath, priKeyPath := k.getPaths(name)
-	err := os.WriteFile(pubKeyPath, keyPair.Public, 0600)
-	if err != nil {
+	if err := os.MkdirAll(filepath.Dir(pubKeyPath), 0700); err != nil {
 		return err
 	}
 
-	err = os.WriteFile(priKeyPath, keyPair.Private, 0600)
-	if err != nil {
+	if err := os.WriteFile(pubKeyPath, keyPair.Public, 0600); err != nil {
 		return err
 	}
 
-	return nil
+	return os.WriteFile(priKeyPath, keyPair.Private, 0600)
 }
 
 func (k *KeyManager) Load(name string) (*KeyPair, error) {
@@ -82,13 +63,12 @@ func (k *KeyManager) EnsureKey(name string) (*KeyPair, error) {
 	}
 
 	if !exist {
-		newKeyPair, err := k.generate()
+		newKeyPair, err := keypair.Generate()
 		if err != nil {
 			return nil, err
 		}
 
-		err = k.Save(name, newKeyPair)
-		if err != nil {
+		if err := k.Save(name, newKeyPair); err != nil {
 			return nil, err
 		}
 
