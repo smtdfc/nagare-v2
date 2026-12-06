@@ -58,6 +58,7 @@ func newTestRouteInitializer() *routes.RouteInitializer {
 		controllers.NewModelProviderController(nil),
 		controllers.NewSessionController(nil),
 		controllers.NewSettingController(nil),
+		controllers.NewAuthController(nil),
 	)
 }
 

@@ -11,6 +11,7 @@ type RouteInitializer struct {
 	modelProviderController *controllers.ModelProviderController
 	sessionController       *controllers.SessionController
 	settingController       *controllers.SettingController
+	authController          *controllers.AuthController
 }
 
 func (r *RouteInitializer) Init(app *fiber.App) {
@@ -35,6 +36,8 @@ func (r *RouteInitializer) Init(app *fiber.App) {
 
 	utils.RegisterRoute(app, rest.GetGeneralSettingsMethod, rest.GetGeneralSettingsEndpoint, r.settingController.GetGeneral)
 	utils.RegisterRoute(app, rest.UpdateGeneralSettingsMethod, rest.UpdateGeneralSettingsEndpoint, r.settingController.UpdateGeneral)
+
+	utils.RegisterRoute(app, rest.VerifyAuthMethod, rest.VerifyAuthEndpoint, r.authController.Verify)
 }
 
 // @Injectable
@@ -42,10 +45,12 @@ func NewRouterInitializer(
 	modelProviderController *controllers.ModelProviderController,
 	sessionController *controllers.SessionController,
 	settingController *controllers.SettingController,
+	authController *controllers.AuthController,
 ) *RouteInitializer {
 	return &RouteInitializer{
 		modelProviderController: modelProviderController,
 		sessionController:       sessionController,
 		settingController:       settingController,
+		authController:          authController,
 	}
 }
