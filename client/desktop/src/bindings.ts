@@ -1,0 +1,21 @@
+import { NagareUIBindings } from "@nagare-app/ui";
+import { invoke } from "@tauri-apps/api/core";
+
+window.__nagareUIBindings = {
+  kv: {
+    async set(name, value) {
+      await invoke("kv_set", { name, value });
+    },
+    async get(name) {
+      return await invoke<string | null>("kv_get", { name });
+    },
+  },
+};
+
+declare global {
+  interface Window {
+    __nagareUIBindings?: NagareUIBindings;
+  }
+}
+
+export {};
