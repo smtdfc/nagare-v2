@@ -2,11 +2,14 @@ package ws
 
 import (
 	"encoding/json"
+	"net"
 	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/compress"
+	"github.com/gorilla/websocket"
 	"github.com/olahol/melody"
 	"github.com/smtdfc/nagare/core/conversation"
 	"github.com/smtdfc/nagare/core/datastore/database"
@@ -16,6 +19,7 @@ import (
 	httptransport "github.com/smtdfc/nagare/core/transport/http"
 	dtos "github.com/smtdfc/nagare/pkgs/dtos/websocket"
 	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -384,4 +388,54 @@ func TestCoordinator_HandleMessage_NilDataClosesSession(t *testing.T) {
 func TestBuildConversationRoomName(t *testing.T) {
 	assert.Equal(t, "room:conversation:user:session-1", buildConversationRoomName("user", "session-1"))
 	assert.Equal(t, "room:conversation:plugin:p-1", buildConversationRoomName("plugin", "p-1"))
+}
+
+func TestBroadcastToRoom_DeliversChunksIncrementally(t *testing.T) {
+	app := fiber.New()
+	app.Use(compress.New())
+	server := &httptransport.Server{FiberApp: app}
+	instance := ProvideMelodyInstance(server)
+	coordinator := NewWebsocketCoordinator(instance, nil)
+
+	sessions := make(chan *melody.Session, 1)
+	instance.HandleConnect(func(s *melody.Session) { sessions <- s })
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	go func() { _ = app.Listener(ln) }()
+	t.Cleanup(func() { _ = app.Shutdown() })
+
+	client, resp, err := websocket.DefaultDialer.Dial("ws://"+ln.Addr().String()+"/ws", nil)
+	require.NoError(t, err)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+	defer client.Close()
+
+	var session *melody.Session
+	select {
+	case session = <-sessions:
+	case <-time.After(5 * time.Second):
+		t.Fatal("session did not connect")
+	}
+	coordinator.JoinRoom("room", session)
+
+	broadcast := func(delta string) {
+		require.NoError(t, BroadcastToRoom(
+			coordinator, "room", dtos.ConversationMessage,
+			dtos.ConversationMessagePayload{Message: message.NewTextMessage(delta, message.Agent)},
+			"invoke-1", nil,
+		))
+	}
+	readDelta := func(want string) {
+		require.NoError(t, client.SetReadDeadline(time.Now().Add(2*time.Second)))
+		_, raw, err := client.ReadMessage()
+		require.NoError(t, err)
+		assert.Contains(t, string(raw), want)
+	}
+
+	broadcast("first")
+	readDelta("first")
+	broadcast("second")
+	readDelta("second")
 }
