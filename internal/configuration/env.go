@@ -53,6 +53,7 @@ func Load() *Configuration {
 		Host:          GetEnvOrDefault("NAGARE_HOST", DefaultConfiguration.Host),
 		AllowOrigins:  GetEnvList("NAGARE_ALLOW_ORIGINS", DefaultConfiguration.AllowOrigins),
 		AgentPoolSize: GetIntEnvOrDefault("NAGARE_AGENT_POOL_SIZE", DefaultConfiguration.AgentPoolSize),
+		IPCSocket:     GetEnvOrDefault("NAGARE_IPC_SOCKET", DefaultConfiguration.IPCSocket),
 	}
 
 	return config
