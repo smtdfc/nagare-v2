@@ -1,0 +1,113 @@
+package cronjob
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/smtdfc/nagare/core/datastore/database"
+	"github.com/smtdfc/nagare/core/datastore/database/repositories"
+	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	"github.com/smtdfc/nagare/core/domains"
+	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func newCronJobTestManager(t *testing.T) (*Manager, *repositories.SessionRepository) {
+	t.Helper()
+
+	db, err := database.InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "main.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	return NewCronJobManager(logger.NewLogger(), repositories.NewCronJobRepository(db)), repositories.NewSessionRepository(db)
+}
+
+func newCronJobTestSession(t *testing.T, sessions *repositories.SessionRepository) *domains.Session {
+	t.Helper()
+
+	session := &domains.Session{Title: "Scheduled", Type: domains.UserSession}
+	require.NoError(t, sessions.Create(context.Background(), session))
+	return session
+}
+
+func TestCronJobManager_Create(t *testing.T) {
+	manager, sessions := newCronJobTestManager(t)
+	ctx := context.Background()
+	session := newCronJobTestSession(t, sessions)
+
+	job, err := manager.Create(ctx, session.ID, "Morning report", "Summarize yesterday", "0 9 * * *")
+	require.NoError(t, err)
+	require.NotNil(t, job)
+
+	assert.NotEmpty(t, job.ID)
+	assert.Equal(t, session.ID, job.SessionID)
+	assert.True(t, job.IsActive)
+	assert.Equal(t, domains.CronJobStatusScheduled, job.Status())
+	require.NotNil(t, job.NextRunTime)
+	assert.True(t, job.NextRunTime.After(time.Now().Add(-time.Minute)))
+}
+
+func TestCronJobManager_CreateRejectsInvalidInput(t *testing.T) {
+	manager, sessions := newCronJobTestManager(t)
+	ctx := context.Background()
+	session := newCronJobTestSession(t, sessions)
+
+	_, err := manager.Create(ctx, "", "name", "prompt", "0 9 * * *")
+	assert.Equal(t, apperrors.ErrCronJobSessionMissing, err)
+
+	_, err = manager.Create(ctx, session.ID, "  ", "prompt", "0 9 * * *")
+	assert.Equal(t, apperrors.ErrCronJobNameEmpty, err)
+
+	_, err = manager.Create(ctx, session.ID, "name", "  ", "0 9 * * *")
+	assert.Equal(t, apperrors.ErrCronJobPromptEmpty, err)
+
+	_, err = manager.Create(ctx, session.ID, "name", "prompt", "not-a-cron")
+	assert.Equal(t, apperrors.ErrCronJobExpressionInvalid, err)
+}
+
+func TestCronJobManager_ListAndDelete(t *testing.T) {
+	manager, sessions := newCronJobTestManager(t)
+	ctx := context.Background()
+	session := newCronJobTestSession(t, sessions)
+	other := newCronJobTestSession(t, sessions)
+
+	job, err := manager.Create(ctx, session.ID, "Hourly", "Ping", "0 * * * *")
+	require.NoError(t, err)
+	_, err = manager.Create(ctx, other.ID, "Daily", "Pong", "0 9 * * *")
+	require.NoError(t, err)
+
+	jobs, err := manager.ListBySession(ctx, session.ID)
+	require.NoError(t, err)
+	require.Len(t, jobs, 1)
+	assert.Equal(t, job.ID, jobs[0].ID)
+
+	require.NoError(t, manager.Delete(ctx, job.ID))
+	assert.Equal(t, apperrors.ErrCronJobNotFound, manager.Delete(ctx, job.ID))
+}
+
+func TestCronJobManager_Advance(t *testing.T) {
+	manager, sessions := newCronJobTestManager(t)
+	ctx := context.Background()
+	session := newCronJobTestSession(t, sessions)
+
+	job, err := manager.Create(ctx, session.ID, "Hourly", "Ping", "0 * * * *")
+	require.NoError(t, err)
+	previousNext := *job.NextRunTime
+
+	now := time.Now()
+	require.NoError(t, manager.Advance(ctx, job, now))
+
+	assert.True(t, job.NextRunTime.After(previousNext.Add(-time.Second)))
+	require.NotNil(t, job.LastRunTime)
+
+	jobs, err := manager.Due(ctx, now.Add(2*time.Hour))
+	require.NoError(t, err)
+	require.Len(t, jobs, 1)
+	assert.Equal(t, job.ID, jobs[0].ID)
+}
