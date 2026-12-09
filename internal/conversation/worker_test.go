@@ -55,7 +55,7 @@ func newTestWorker(t *testing.T, providerURL string, poolSize int) (*Worker, *ev
 	t.Cleanup(chunkQueue.Close)
 	pool := agent.NewAgentPool(&configuration.Configuration{AgentPoolSize: poolSize}, log)
 	registry := NewInvocationRegistry()
-	worker := NewWorker(log, bus, registry, pool, providerMgr, sessionMgr, conversationMgr, chunkQueue, tool.NewToolManager())
+	worker := NewWorker(log, bus, registry, pool, providerMgr, sessionMgr, conversationMgr, chunkQueue, tool.NewToolManager(), nil)
 	return worker, bus, sessionMgr, registry, pool, provider, db
 }
 
@@ -183,4 +183,51 @@ func TestWorker_RejectingDuplicateInvocationMustNotCancelActiveOne(t *testing.T)
 	case <-time.After(3 * time.Second):
 		t.Fatal("first invocation did not terminate")
 	}
+}
+
+func TestWorker_PersistsAllMessagesAcrossToolCallTurns(t *testing.T) {
+	var turn int
+	var mu sync.Mutex
+	providerServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		turn++
+		currentTurn := turn
+		mu.Unlock()
+
+		w.Header().Set("Content-Type", "text/event-stream")
+		if currentTurn == 1 {
+			_, _ = fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"checking\"}\n\n")
+			_, _ = fmt.Fprint(w, "data: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"function_call\",\"call_id\":\"call-1\",\"name\":\"missing_tool\",\"arguments\":\"{}\"}}\n\n")
+		} else {
+			_, _ = fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"done\"}\n\n")
+		}
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+	}))
+	t.Cleanup(providerServer.Close)
+
+	worker, _, sessionMgr, _, _, provider, db := newTestWorker(t, providerServer.URL, 1)
+	session, err := sessionMgr.CreateUserSession(t.Context(), &domains.Session{
+		Title:             "Tool Chat",
+		CurrentModel:      "test-model",
+		CurrentProviderID: provider.ID,
+	})
+	require.NoError(t, err)
+
+	worker.handleSendConversationEvent(t.Context(), "stream-1", &eventbus.SendConversationMessage{
+		InvokeID:  "invoke-tool-turns",
+		SessionID: session.ID,
+		Role:      eventbus.ConversationRoleUser,
+		Message:   []message.Message{message.NewTextMessage("run tool", message.User)},
+	})
+
+	_, history, err := repositories.NewSessionRepository(db).GetByIDWithMessages(t.Context(), session.ID, nil, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, history, 5)
+	assert.Equal(t, "run tool", history[0].(*message.TextMessage).Content)
+	assert.Equal(t, "checking", history[1].(*message.TextMessage).Content)
+	assert.Equal(t, message.ToolCall, history[2].GetType())
+	assert.Equal(t, message.ToolCallResult, history[3].GetType())
+	assert.Equal(t, "done", history[4].(*message.TextMessage).Content)
 }

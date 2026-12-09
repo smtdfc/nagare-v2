@@ -2,13 +2,16 @@ package conversation
 
 import (
 	"context"
+	"strings"
 	"sync"
 
 	"github.com/smtdfc/nagare/core/agent"
 	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/eventbus"
 	"github.com/smtdfc/nagare/core/execution"
+	"github.com/smtdfc/nagare/core/hil"
 	"github.com/smtdfc/nagare/core/modelprovider"
+	"github.com/smtdfc/nagare/core/prompt"
 	"github.com/smtdfc/nagare/core/queues"
 	"github.com/smtdfc/nagare/core/tool"
 
@@ -24,6 +27,7 @@ type Worker struct {
 	sessionMgr         *SessionManager
 	conversationMgr    *ConversationManager
 	toolMgr            *tool.Manager
+	hil                *hil.Manager
 	agentPool          *agent.Pool
 
 	conversationMessageQueue queues.ConversationMessageQueue
@@ -80,6 +84,7 @@ func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data
 
 	state := agent.NewState()
 	state.CurrentMessage = append(state.CurrentMessage, conversation.Messages...)
+	existingCount := len(state.CurrentMessage)
 	a = a.WithState(state)
 
 	invocation, err := w.invocationRegistry.Start(ctx, data.InvokeID, data.SessionID)
@@ -89,14 +94,22 @@ func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data
 	}
 	defer w.invocationRegistry.FinishInvocation(invocation)
 
-	executeCtx := execution.NewContext(invocation.Context).WithToolManager(w.toolMgr)
+	toolCtx := hil.WithManager(invocation.Context, w.hil, data.SessionID, data.InvokeID)
+	executeCtx := execution.NewContext(toolCtx).WithToolManager(w.toolMgr).WithHIL(w.hil)
 	for _, input := range data.Message {
 		input.SetInvokeID(data.InvokeID)
 		emit(input)
 	}
 
+	systemPrompt, err := w.buildSystemPrompt(ctx)
+	if err != nil {
+		fail(err)
+		return
+	}
+
 	output, err := a.Invoke(executeCtx, adapter, data.Message, &agent.InvokeConfig{
-		Model: conversation.Session.CurrentModel,
+		Model:        conversation.Session.CurrentModel,
+		SystemPrompt: systemPrompt,
 	})
 	if err != nil {
 		fail(err)
@@ -108,10 +121,32 @@ func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data
 		emit(chunk)
 	}
 
-	if err := w.conversationMgr.AddBatchMessages(ctx, data.SessionID, a.State.PendingMessage); err != nil {
+	allMessages := a.State.Capture()
+	var newMessages []message.Message
+	if existingCount < len(allMessages) {
+		newMessages = allMessages[existingCount:]
+	}
+	if err := w.conversationMgr.AddBatchMessages(ctx, data.SessionID, newMessages); err != nil {
 		fail(err)
 		return
 	}
+}
+
+func (w *Worker) buildSystemPrompt(_ context.Context) (string, error) {
+	categories := w.toolMgr.GetRegistry().AvailableCategories()
+	return prompt.BuildSystemPrompt(formatPromptCategories(categories))
+}
+
+func formatPromptCategories(categories []string) string {
+	if len(categories) == 0 {
+		return "- none"
+	}
+
+	lines := make([]string, len(categories))
+	for i, category := range categories {
+		lines[i] = "- " + category
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (w *Worker) Do() {
@@ -149,6 +184,7 @@ func NewWorker(
 	conversationMgr *ConversationManager,
 	conversationMessageQueue queues.ConversationMessageQueue,
 	toolMgr *tool.Manager,
+	hil *hil.Manager,
 ) *Worker {
 	return &Worker{
 		logger:                   log,
@@ -160,5 +196,6 @@ func NewWorker(
 		conversationMgr:          conversationMgr,
 		conversationMessageQueue: conversationMessageQueue,
 		toolMgr:                  toolMgr,
+		hil:                      hil,
 	}
 }

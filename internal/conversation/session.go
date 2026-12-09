@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 
 	"github.com/smtdfc/nagare/core/datastore/database/repositories"
 	"github.com/smtdfc/nagare/core/domains"
@@ -211,6 +212,70 @@ func (m *SessionManager) updateSession(
 
 func (m *SessionManager) UpdateUserSession(ctx context.Context, entity *domains.Session) (*domains.Session, error) {
 	return m.updateSession(ctx, entity, domains.UserSession)
+}
+
+func (m *SessionManager) renameSession(
+	ctx context.Context,
+	id string,
+	title string,
+	sessionType domains.SessionType,
+) (*domains.Session, error) {
+	trimmed := strings.TrimSpace(title)
+	if id == "" || trimmed == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	existing, err := m.getSession(ctx, id, sessionType)
+	if err != nil {
+		return nil, err
+	}
+
+	existing.Title = trimmed
+	err = m.sessionRepo.Update(ctx, existing)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apperrors.ErrSessionNotFound
+	}
+	if err != nil {
+		m.logError("rename session failed", "err", err, "id", id, "type", sessionType)
+		return nil, apperrors.ErrUpdateSessionFailed
+	}
+
+	return existing, nil
+}
+
+func (m *SessionManager) changeCurrentModel(
+	ctx context.Context,
+	id string,
+	modelProvider string,
+	modelName string,
+	sessionType domains.SessionType,
+) (*domains.Session, error) {
+
+	existing, err := m.getSession(ctx, id, sessionType)
+	if err != nil {
+		return nil, err
+	}
+
+	existing.CurrentProviderID = modelProvider
+	existing.CurrentModel = modelName
+	err = m.sessionRepo.Update(ctx, existing)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apperrors.ErrSessionNotFound
+	}
+	if err != nil {
+		m.logError("change model failed", "err", err, "id", id, "type", sessionType)
+		return nil, apperrors.ErrChangeCurrentModelFailed
+	}
+
+	return existing, nil
+}
+
+func (m *SessionManager) ChangeCurrentModelOfUserSession(ctx context.Context, id string, modelProvider string, modelName string) (*domains.Session, error) {
+	return m.changeCurrentModel(ctx, id, modelProvider, modelName, domains.UserSession)
+}
+
+func (m *SessionManager) RenameUserSession(ctx context.Context, id, title string) (*domains.Session, error) {
+	return m.renameSession(ctx, id, title, domains.UserSession)
 }
 
 func (m *SessionManager) deleteSession(ctx context.Context, id string, sessionType domains.SessionType) (*domains.Session, error) {
