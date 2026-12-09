@@ -3,10 +3,13 @@ package websocket
 import "github.com/smtdfc/nagare/pkgs/message"
 
 const (
-	ListenConversation        Event = "conversation:listen"
-	ListenConversationSuccess Event = "conversation:listen:success"
-	ListenConversationError   Event = "conversation:listen:error"
-	ConversationMessage       Event = "conversation:message"
+	ListenConversation          Event = "conversation:listen"
+	ListenConversationSuccess   Event = "conversation:listen:success"
+	ListenConversationError     Event = "conversation:listen:error"
+	UnlistenConversation        Event = "conversation:unlisten"
+	UnlistenConversationSuccess Event = "conversation:unlisten:success"
+	UnlistenConversationError   Event = "conversation:unlisten:error"
+	ConversationMessage         Event = "conversation:message"
 )
 
 type ListenConversationPayload struct {
@@ -14,6 +17,14 @@ type ListenConversationPayload struct {
 }
 
 type ListenConversationErrorPayload struct {
+	Cause string `json:"cause"`
+}
+
+type UnlistenConversationPayload struct {
+	SessionID string `json:"session_id"`
+}
+
+type UnlistenConversationErrorPayload struct {
 	Cause string `json:"cause"`
 }
 

@@ -82,6 +82,21 @@ type UpdateSessionResponse struct {
 	Session *Session `json:"session"`
 }
 
+// Rename session
+const (
+	RenameSessionEndpoint = "/api/v1/sessions/:id/rename"
+	RenameSessionMethod   = PUT
+)
+
+type RenameSessionRequest struct {
+	ID    string `json:"-"`
+	Title string `json:"title"`
+}
+
+type RenameSessionResponse struct {
+	Session *Session `json:"session"`
+}
+
 // Delete session
 const (
 	DeleteSessionEndpoint = "/api/v1/sessions/:id"
@@ -93,4 +108,35 @@ type DeleteSessionRequest struct {
 }
 
 type DeleteSessionResponse struct {
+}
+
+// HIL Approve
+const (
+	ApproveHILEndpoint = "/api/v1/sessions/:id/hil/:request_id/approve"
+	ApproveHILMethod   = POST
+)
+
+type ApproveHILRequest struct {
+	ID        string `json:"-"`
+	SessionID string `json:"-"`
+	Approved  bool   `json:"approved"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+type ApproveHILResponse struct{}
+
+// Switch model
+const (
+	SwitchModelEndpoint = "/api/v1/sessions/:id/switch-model"
+	SwitchModelMethod   = PUT
+)
+
+type SwitchModelRequest struct {
+	ID            string `json:"-"`
+	Model         string `json:"model,omitempty"`
+	ModelProvider string `json:"model_provider,omitempty"`
+}
+
+type SwitchModelResponse struct {
+	Session *Session `json:"session"`
 }
