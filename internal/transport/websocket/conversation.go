@@ -44,6 +44,21 @@ func (c *ConversationHandler) OnListen(s *melody.Session, w *Coordinator, payloa
 	SendMessage(s, dtos.ListenConversationSuccess, dtos.EmptyData, payload.RequestID)
 }
 
+func (c *ConversationHandler) OnUnlisten(s *melody.Session, w *Coordinator, payload *dtos.Payload[any]) {
+	data, err := GetData[dtos.UnlistenConversationPayload](payload)
+	if err != nil {
+		SendMessage(s, dtos.UnlistenConversationError, dtos.UnlistenConversationErrorPayload{
+			Cause: apperrors.ErrPayloadInvalid.Message,
+		}, payload.RequestID)
+		return
+	}
+
+	w.LeaveRoom(buildConversationRoomName("user", data.SessionID), s)
+	c.logger.Info("Conversation listener removed", "session_id", data.SessionID)
+
+	SendMessage(s, dtos.UnlistenConversationSuccess, dtos.EmptyData, payload.RequestID)
+}
+
 // @Injectable
 func NewConversationHandler(sessionMgr *conversation.SessionManager, logger *logger.Logger) *ConversationHandler {
 	return &ConversationHandler{

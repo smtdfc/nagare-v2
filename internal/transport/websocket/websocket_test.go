@@ -14,8 +14,8 @@ import (
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	"github.com/smtdfc/nagare/core/domains"
 	httptransport "github.com/smtdfc/nagare/core/transport/http"
-	"github.com/smtdfc/nagare/pkgs/logger"
 	dtos "github.com/smtdfc/nagare/pkgs/dtos/websocket"
+	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -363,4 +363,3 @@ func TestBuildConversationRoomName(t *testing.T) {
 	assert.Equal(t, "room:conversation:user:session-1", buildConversationRoomName("user", "session-1"))
 	assert.Equal(t, "room:conversation:plugin:p-1", buildConversationRoomName("plugin", "p-1"))
 }
-

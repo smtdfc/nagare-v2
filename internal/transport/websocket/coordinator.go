@@ -164,6 +164,7 @@ func (w *Coordinator) On(event dtos.Event, handler EventHandler) {
 func (w *Coordinator) Start() {
 	if w.conversationHandler != nil {
 		w.On(dtos.ListenConversation, w.conversationHandler.OnListen)
+		w.On(dtos.UnlistenConversation, w.conversationHandler.OnUnlisten)
 	}
 
 	w.melodyInstance.HandleMessage(w.handleMessage)
