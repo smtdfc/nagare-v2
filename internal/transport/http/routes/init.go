@@ -54,6 +54,7 @@ func (r *RouteInitializer) Init(app *fiber.App, authMiddleware *middlewares.Auth
 	utils.RegisterRoute(app, rest.InstallPluginMethod, rest.InstallPluginEndpoint, authMiddleware.Handle, r.pluginController.Install)
 	utils.RegisterRoute(app, rest.InstallLocalPluginMethod, rest.InstallLocalPluginEndpoint, authMiddleware.Handle, r.pluginController.InstallLocal)
 	utils.RegisterRoute(app, rest.UpdatePluginMethod, rest.UpdatePluginEndpoint, authMiddleware.Handle, r.pluginController.Update)
+	utils.RegisterRoute(app, rest.UpdateLocalPluginMethod, rest.UpdateLocalPluginEndpoint, authMiddleware.Handle, r.pluginController.UpdateLocal)
 	utils.RegisterRoute(app, rest.UninstallPluginMethod, rest.UninstallPluginEndpoint, authMiddleware.Handle, r.pluginController.Uninstall)
 	utils.RegisterRoute(app, rest.ActivatePluginMethod, rest.ActivatePluginEndpoint, authMiddleware.Handle, r.pluginController.Activate)
 	utils.RegisterRoute(app, rest.DeactivatePluginMethod, rest.DeactivatePluginEndpoint, authMiddleware.Handle, r.pluginController.Deactivate)

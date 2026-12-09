@@ -68,6 +68,21 @@ type UpdatePluginResponse struct {
 	Warning string  `json:"warning,omitempty"`
 }
 
+// Update plugin from a local path
+const (
+	UpdateLocalPluginEndpoint = "/api/v1/plugins/update-local"
+	UpdateLocalPluginMethod   = POST
+)
+
+type UpdateLocalPluginRequest struct {
+	Path string `json:"path"`
+}
+
+type UpdateLocalPluginResponse struct {
+	Plugin  *Plugin `json:"plugin"`
+	Warning string  `json:"warning,omitempty"`
+}
+
 // Uninstall plugin
 const (
 	UninstallPluginEndpoint = "/api/v1/plugins/:id"

@@ -70,6 +70,18 @@ func (s *PluginService) Update(ctx context.Context, archivePath, signaturePath s
 	}, nil
 }
 
+func (s *PluginService) UpdateLocal(ctx context.Context, path string) (*rest.UpdateLocalPluginResponse, error) {
+	entity, err := s.pluginMgr.Update(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.UpdateLocalPluginResponse{
+		Plugin:  s.mapper.ToDto(entity),
+		Warning: signatureWarning(entity.SignatureStatus),
+	}, nil
+}
+
 func (s *PluginService) Uninstall(ctx context.Context, id string) error {
 	return s.pluginMgr.Uninstall(ctx, id)
 }

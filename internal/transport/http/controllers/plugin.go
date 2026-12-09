@@ -74,6 +74,20 @@ func (c *PluginController) Update(ctx fiber.Ctx) error {
 	return utils.ResponseSuccess(ctx, data, fiber.StatusOK)
 }
 
+func (c *PluginController) UpdateLocal(ctx fiber.Ctx) error {
+	request, err := utils.ParseBody[rest.UpdateLocalPluginRequest](ctx)
+	if err != nil {
+		return err
+	}
+
+	data, err := c.pluginService.UpdateLocal(ctx, request.Path)
+	if err != nil {
+		return err
+	}
+
+	return utils.ResponseSuccess(ctx, data, fiber.StatusOK)
+}
+
 func (c *PluginController) Uninstall(ctx fiber.Ctx) error {
 	if err := c.pluginService.Uninstall(ctx, ctx.Params("id")); err != nil {
 		return err
