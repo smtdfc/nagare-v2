@@ -34,7 +34,10 @@ function isApiResponse<T>(data: unknown): data is ApiResponse<T> {
 
 function errorMessageOf(data: unknown, fallback: string): string {
   if (isApiResponse(data) && data.error) {
-    return String(data.error);
+    const message = (data.error as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim().length > 0) {
+      return message;
+    }
   }
   return fallback;
 }
