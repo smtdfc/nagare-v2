@@ -15,8 +15,13 @@ type CronJobCreator interface {
 	Create(ctx context.Context, sessionID, name, prompt, cronExpr string) (*domains.CronJob, error)
 }
 
+type CronJobNotifier interface {
+	NotifyCreated(ctx context.Context, sessionID, invokeID string, job *domains.CronJob)
+}
+
 type sessionScoped interface {
 	GetSessionID() string
+	GetInvokeID() string
 }
 
 type CreateCronJobInput struct {
@@ -29,14 +34,16 @@ type CreateCronJobOutput struct {
 	CronJobID string `json:"cronjob_id"`
 }
 
-func NewCreateCronJobTool(creator CronJobCreator) base.ITool[CreateCronJobInput, CreateCronJobOutput] {
+func NewCreateCronJobTool(creator CronJobCreator, notifier CronJobNotifier) base.ITool[CreateCronJobInput, CreateCronJobOutput] {
 	return builtins.DefineTool(
 		CreateCronJobToolName,
 		"Creates a recurring job that runs a prompt as a new turn in the current session on a schedule.",
 		func(ctx context.Context, input *CreateCronJobInput) (CreateCronJobOutput, error) {
 			sessionID := ""
+			invokeID := ""
 			if scoped, ok := ctx.(sessionScoped); ok {
 				sessionID = scoped.GetSessionID()
+				invokeID = scoped.GetInvokeID()
 			}
 			if sessionID == "" {
 				return CreateCronJobOutput{}, apperrors.ErrCronJobSessionMissing
@@ -45,6 +52,10 @@ func NewCreateCronJobTool(creator CronJobCreator) base.ITool[CreateCronJobInput,
 			job, err := creator.Create(ctx, sessionID, input.Name, input.Prompt, input.CronExpr)
 			if err != nil {
 				return CreateCronJobOutput{}, err
+			}
+
+			if notifier != nil {
+				notifier.NotifyCreated(ctx, sessionID, invokeID, job)
 			}
 
 			return CreateCronJobOutput{CronJobID: job.ID}, nil

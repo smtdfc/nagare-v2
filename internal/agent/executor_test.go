@@ -152,7 +152,7 @@ func TestExecutor_Start_ContinuesAfterToolCall(t *testing.T) {
 }
 
 func TestExecutor_Start_ExecutesToolCall(t *testing.T) {
-	toolMgr := tool.NewToolManager(nil)
+	toolMgr := tool.NewToolManager(nil, nil)
 	toolMgr.GetRegistry().Register(
 		&stubTool{
 			name:          "lookup",
@@ -207,7 +207,7 @@ func TestExecutor_Start_ExecutesUnknownToolCall(t *testing.T) {
 		},
 	}
 	outputChan := make(messageutils.MessageChannel)
-	e := NewExecutor(execution.NewContext(context.Background()).WithToolManager(tool.NewToolManager(nil)), logger.NewLogger()).
+	e := NewExecutor(execution.NewContext(context.Background()).WithToolManager(tool.NewToolManager(nil, nil)), logger.NewLogger()).
 		WithAdapter(adapter).
 		WithState(state).
 		WithConfig(&InvokeConfig{Model: "test-model"}).
@@ -231,7 +231,7 @@ func TestExecutor_PassesToolsToAdapter(t *testing.T) {
 	adapter := &toolRecordingAdapter{
 		turns: [][]message.Message{{message.NewTextMessage("final", message.Agent)}},
 	}
-	toolMgr := tool.NewToolManager(nil)
+	toolMgr := tool.NewToolManager(nil, nil)
 	outputChan := make(messageutils.MessageChannel)
 	e := NewExecutor(execution.NewContext(context.Background()).WithToolManager(toolMgr), logger.NewLogger()).
 		WithAdapter(adapter).
@@ -273,7 +273,7 @@ func TestExecutor_Start_PrependsSystemPrompt(t *testing.T) {
 }
 
 func TestExecutor_Start_PromotesSearchedTools(t *testing.T) {
-	toolMgr := tool.NewToolManager(nil)
+	toolMgr := tool.NewToolManager(nil, nil)
 	toolMgr.GetRegistry().Register(
 		&stubTool{
 			name:          tool.FindToolsName,

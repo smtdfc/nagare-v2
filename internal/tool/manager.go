@@ -32,9 +32,9 @@ func (t *Manager) GetRegistry() *Registry {
 }
 
 // @Injectable
-func NewToolManager(cronJobMgr *cronjob.Manager) *Manager {
+func NewToolManager(cronJobMgr *cronjob.Manager, cronJobNotifier *cronjob.Notifier) *Manager {
 	if cronJobMgr != nil {
-		toolRegistry.Register(NewCreateCronJobTool(cronJobMgr), false)
+		toolRegistry.Register(NewCreateCronJobTool(cronJobMgr, cronJobNotifier), false)
 	}
 
 	return &Manager{}
