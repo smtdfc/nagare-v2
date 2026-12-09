@@ -240,3 +240,71 @@ func TestWorker_PersistsAllMessagesAcrossToolCallTurns(t *testing.T) {
 	assert.Equal(t, message.ToolCallResult, history[3].GetType())
 	assert.Equal(t, "done", history[4].(*message.TextMessage).Content)
 }
+
+func TestWorker_StreamsChunksIncrementally(t *testing.T) {
+	release := make(chan struct{})
+	providerServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		flusher, _ := w.(http.Flusher)
+		_, _ = fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"first\"}\n\n")
+		flusher.Flush()
+		<-release
+		_, _ = fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\" second\"}\n\n")
+		flusher.Flush()
+	}))
+	t.Cleanup(providerServer.Close)
+
+	worker, bus, sessionMgr, _, _, provider, _ := newTestWorker(t, providerServer.URL, 1)
+	session, err := sessionMgr.CreateUserSession(t.Context(), &domains.Session{
+		Title:             "Chat",
+		CurrentModel:      "test-model",
+		CurrentProviderID: provider.ID,
+	})
+	require.NoError(t, err)
+
+	chunks := make(chan queues.ConversationMessageChunk, 16)
+	go worker.conversationMessageQueue.Consume(t.Context(), func(chunk queues.ConversationMessageChunk) {
+		chunks <- chunk
+	})
+
+	worker.Do()
+	require.NoError(t, bus.Publish(eventbus.SendConversationMessageEvent, eventbus.Payload{
+		Data: eventbus.SendConversationMessage{
+			InvokeID:  "invoke-stream",
+			SessionID: session.ID,
+			Role:      eventbus.ConversationRoleUser,
+			Message:   []message.Message{message.NewTextMessage("question", message.User)},
+		},
+	}))
+
+	nextText := func() string {
+		for {
+			select {
+			case chunk := <-chunks:
+				if text, ok := chunk.Chunk.(*message.TextMessage); ok && text.Role == message.Agent {
+					return text.Content
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("timed out waiting for chunk")
+				return ""
+			}
+		}
+	}
+
+	assert.Equal(t, "first", nextText())
+
+	close(release)
+	assert.Equal(t, " second", nextText())
+
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case chunk := <-chunks:
+			if chunk.Chunk.GetType() == message.AgentEnded {
+				return
+			}
+		case <-deadline:
+			t.Fatal("worker did not finish the invocation")
+		}
+	}
+}
