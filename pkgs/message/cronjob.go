@@ -14,7 +14,7 @@ const (
 type CronJobTriggerMessage struct {
 	ID       string      `json:"id"`
 	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type"`
+	Type     MessageType `json:"type" go2ts:"value='CronJobTrigger'"`
 	Prompt   string      `json:"prompt"`
 }
 
@@ -46,7 +46,7 @@ func NewCronJobTriggerMessage(prompt string) *CronJobTriggerMessage {
 type CronJobCreatedMessage struct {
 	ID          string      `json:"id"`
 	InvokeID    string      `json:"invoke_id"`
-	Type        MessageType `json:"type"`
+	Type        MessageType `json:"type" go2ts:"value='CronJobCreated'"`
 	Name        string      `json:"name"`
 	CronExpr    string      `json:"cron_expr"`
 	NextRunTime *time.Time  `json:"next_run_time"`

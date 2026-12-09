@@ -11,7 +11,7 @@ const (
 type ToolCallMessage struct {
 	ID       string      `json:"id"`
 	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type"`
+	Type     MessageType `json:"type" go2ts:"value='ToolCall'"`
 
 	CallID       string `json:"call_id"`
 	Name         string `json:"name"`
@@ -49,7 +49,7 @@ func NewToolCallMessage(callID, name, rawArgs string) *ToolCallMessage {
 type ToolCallResultMessage struct {
 	ID       string      `json:"id"`
 	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type"`
+	Type     MessageType `json:"type" go2ts:"value='ToolCallResult'"`
 
 	CallID  string `json:"call_id"`
 	Name    string `json:"name"`
@@ -89,7 +89,7 @@ func NewToolCallResultMessage(callID, name, result string, isError bool) *ToolCa
 type ToolPromoteMessage struct {
 	ID       string      `json:"id"`
 	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type"`
+	Type     MessageType `json:"type" go2ts:"value='ToolPromote'"`
 	Tools    []string    `json:"tools"`
 }
 

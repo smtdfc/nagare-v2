@@ -16,7 +16,7 @@ const (
 type TextMessage struct {
 	ID       string      `json:"id"`
 	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type"`
+	Type     MessageType `json:"type" go2ts:"value='text'"`
 	Content  string      `json:"content"`
 	Role     Role        `json:"role"`
 }

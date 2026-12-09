@@ -7,7 +7,7 @@ const Reasoning MessageType = "Reasoning"
 type ReasoningMessage struct {
 	ID       string      `json:"id"`
 	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type"`
+	Type     MessageType `json:"type" go2ts:"value='Reasoning'"`
 	Content  string      `json:"content"`
 }
 

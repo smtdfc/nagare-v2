@@ -7,7 +7,7 @@ const ResponseFailed MessageType = "ResponseFailed"
 type ResponseFailedMessage struct {
 	ID       string      `json:"id"`
 	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type"`
+	Type     MessageType `json:"type" go2ts:"value='ResponseFailed'"`
 	Error    string      `json:"error"`
 }
 

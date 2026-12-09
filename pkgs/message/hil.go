@@ -7,7 +7,7 @@ const HumanApprovalRequest MessageType = "HumanApprovalRequest"
 type HumanApprovalRequestMessage struct {
 	ID        string      `json:"id"`
 	InvokeID  string      `json:"invoke_id"`
-	Type      MessageType `json:"type"`
+	Type      MessageType `json:"type" go2ts:"value='HumanApprovalRequest'"`
 	RequestID string      `json:"request_id"`
 	Prompt    string      `json:"prompt"`
 }

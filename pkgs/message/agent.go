@@ -11,7 +11,7 @@ const (
 type AgentStartedMessage struct {
 	ID       string      `json:"id"`
 	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type"`
+	Type     MessageType `json:"type" go2ts:"value='AgentStarted'"`
 }
 
 // GetID implements [Message].
@@ -45,7 +45,7 @@ func NewAgentStartedMessage() *AgentStartedMessage {
 type AgentEndedMessage struct {
 	ID          string      `json:"id"`
 	InvokeID    string      `json:"invoke_id"`
-	Type        MessageType `json:"type"`
+	Type        MessageType `json:"type" go2ts:"value='AgentEnded'"`
 	IsSuccess   bool        `json:"is_success"`
 	Error       string      `json:"error"`
 	ExecuteTime float64     `json:"execute_time"`
@@ -89,7 +89,7 @@ func NewAgentEndedMessage(
 type AgentInvocationErrorMessage struct {
 	ID       string      `json:"id"`
 	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type"`
+	Type     MessageType `json:"type" go2ts:"value='AgentInvocationError'"`
 	Error    string      `json:"error"`
 }
 
