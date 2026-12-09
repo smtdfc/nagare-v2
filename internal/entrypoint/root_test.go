@@ -46,6 +46,7 @@ func newTestEntrypoint(t *testing.T) *Entrypoint {
 			controllers.NewSettingController(nil),
 			controllers.NewAuthController(nil),
 			controllers.NewPluginController(nil, logger.NewLogger()),
+			controllers.NewCronJobController(nil),
 		),
 		nil,
 	)

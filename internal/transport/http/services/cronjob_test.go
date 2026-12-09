@@ -1,0 +1,63 @@
+package services
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+
+	"github.com/smtdfc/nagare/core/cronjob"
+	"github.com/smtdfc/nagare/core/datastore/database"
+	"github.com/smtdfc/nagare/core/datastore/database/repositories"
+	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	"github.com/smtdfc/nagare/core/domains"
+	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/transport/http/mappers"
+	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func newTestCronJobService(t *testing.T) (*CronJobService, *cronjob.Manager, *repositories.SessionRepository) {
+	t.Helper()
+
+	db, err := database.InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "main.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	manager := cronjob.NewCronJobManager(logger.NewLogger(), repositories.NewCronJobRepository(db))
+	return NewCronJobService(manager, mappers.NewCronJobMapper()), manager, repositories.NewSessionRepository(db)
+}
+
+func TestCronJobService_ListBySession(t *testing.T) {
+	service, manager, sessions := newTestCronJobService(t)
+	ctx := context.Background()
+
+	session := &domains.Session{Title: "Scheduled", Type: domains.UserSession}
+	require.NoError(t, sessions.Create(ctx, session))
+	created, err := manager.Create(ctx, session.ID, "Hourly", "Ping", "0 * * * *")
+	require.NoError(t, err)
+
+	response, err := service.ListBySession(ctx, session.ID)
+	require.NoError(t, err)
+	require.Len(t, response.CronJobs, 1)
+	assert.Equal(t, created.ID, response.CronJobs[0].ID)
+	assert.Equal(t, string(domains.CronJobStatusScheduled), response.CronJobs[0].Status)
+
+	_, err = service.ListBySession(ctx, "")
+	assert.Equal(t, apperrors.ErrCronJobSessionMissing, err)
+}
+
+func TestCronJobService_Delete(t *testing.T) {
+	service, manager, sessions := newTestCronJobService(t)
+	ctx := context.Background()
+
+	session := &domains.Session{Title: "Scheduled", Type: domains.UserSession}
+	require.NoError(t, sessions.Create(ctx, session))
+	created, err := manager.Create(ctx, session.ID, "Hourly", "Ping", "0 * * * *")
+	require.NoError(t, err)
+
+	require.NoError(t, service.Delete(ctx, created.ID))
+	assert.Equal(t, apperrors.ErrCronJobNotFound, service.Delete(ctx, created.ID))
+}

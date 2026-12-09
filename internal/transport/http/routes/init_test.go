@@ -61,7 +61,7 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	settingController := controllers.NewSettingController(settingService)
 	app := fiber.New()
 
-	initializer := NewRouterInitializer(controller, sessionController, settingController, controllers.NewAuthController(nil), controllers.NewPluginController(nil, logger.NewLogger()))
+	initializer := NewRouterInitializer(controller, sessionController, settingController, controllers.NewAuthController(nil), controllers.NewPluginController(nil, logger.NewLogger()), controllers.NewCronJobController(nil))
 	require.NotNil(t, initializer)
 	initializer.Init(app, nil)
 
