@@ -13,8 +13,10 @@ import { SessionService } from "@/services/session";
 import { ConversationMessage } from "@/types/conversation-message";
 import { ModelData } from "@/types/model";
 import type { Session } from "@nagare-app/dtos";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { Loader2Icon, OctagonXIcon, RotateCwIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 
 export const Route = createFileRoute("/(dashboard)/conversation/$id")({
@@ -58,7 +60,12 @@ function ChatComposer({
 function RouteComponent() {
   const { id } = Route.useParams();
   const { messages, addMessage, setMessages } = useConversation();
-  const { data: session } = useSession(id);
+  const {
+    data: session,
+    error: sessionError,
+    isFetching: isFetchingSession,
+    refetch: refetchSession,
+  } = useSession(id);
   const pendingMessage = queryClient.getQueryData<ChatInputSubmission>([
     "conversation",
     id,
@@ -70,6 +77,9 @@ function RouteComponent() {
   const [isSending, setIsSending] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [historyError, setHistoryError] = useState<unknown>(null);
+  const [historyAttempt, setHistoryAttempt] = useState(0);
+  const [isRetrying, setIsRetrying] = useState(false);
 
   const applyModel = useCallback(
     async (modelData: ModelData) => {
@@ -238,6 +248,7 @@ function RouteComponent() {
     setIsSending(false);
     setIsStreaming(false);
     setIsCancelling(false);
+    setHistoryError(null);
     flushed.current = false;
     sending.current = false;
     setInvokeID("");
@@ -249,6 +260,8 @@ function RouteComponent() {
     void SessionService.getHistory(id)
       .then((history) => {
         if (cancelled) return;
+        setHistoryError(null);
+        setIsRetrying(false);
         setMessages((current) => {
           const seen = new Set(current.map((message) => message.id));
           return [
@@ -258,14 +271,55 @@ function RouteComponent() {
         });
       })
       .catch((error) => {
-        if (!cancelled)
-          console.error("Failed to load conversation history", error);
+        if (cancelled) return;
+        setHistoryError(error);
+        setIsRetrying(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [id, setMessages]);
+  }, [id, setMessages, historyAttempt]);
+
+  const loadError = sessionError ?? historyError;
+  const handleRetry = () => {
+    setIsRetrying(true);
+    setHistoryError(null);
+    setHistoryAttempt((attempt) => attempt + 1);
+    void refetchSession();
+  };
+
+  if (loadError) {
+    return (
+      <div className="flex h-dvh w-full items-center justify-center p-6">
+        <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+          <OctagonXIcon className="size-8 text-destructive" />
+          <h3 className="text-base font-semibold">
+            Failed to load conversation
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {getErrorMessage(loadError)}
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Button
+              onClick={handleRetry}
+              disabled={isRetrying || isFetchingSession}
+            >
+              {isRetrying || isFetchingSession ? (
+                <Loader2Icon className="animate-spin" />
+              ) : (
+                <RotateCwIcon />
+              )}
+              Retry
+            </Button>
+            <Button variant="outline" render={<Link to="/" />}>
+              Go to chats
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <MessageScrollerProvider>
