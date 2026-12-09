@@ -21,6 +21,7 @@ func TestNewGateway(t *testing.T) {
 		config,
 		log,
 		testRouteInitializer(),
+		nil,
 	)
 	coordinator := &ws.Coordinator{}
 

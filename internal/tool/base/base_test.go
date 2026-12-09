@@ -15,9 +15,9 @@ type stubTool struct {
 	categories  []ToolCategory
 }
 
-func (s *stubTool) GetName() string              { return s.name }
-func (s *stubTool) GetDescription() string       { return s.description }
-func (s *stubTool) GetArgSchema() string         { return s.argSchema }
+func (s *stubTool) GetName() string               { return s.name }
+func (s *stubTool) GetDescription() string        { return s.description }
+func (s *stubTool) GetArgSchema() string          { return s.argSchema }
 func (s *stubTool) GetCategories() []ToolCategory { return s.categories }
 func (s *stubTool) Execute(context.Context, string) (string, error) {
 	return "{}", nil
