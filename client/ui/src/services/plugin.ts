@@ -17,6 +17,9 @@ import {
   ListPluginsResponse,
   Plugin,
   PluginStatus,
+  UpdateLocalPluginEndpoint,
+  UpdateLocalPluginRequest,
+  UpdateLocalPluginResponse,
   UninstallPluginEndpoint,
   UpdatePluginEndpoint,
   UpdatePluginResponse,
@@ -25,7 +28,8 @@ import {
 export type PluginUploadResponse =
   | InstallPluginResponse
   | UpdatePluginResponse
-  | InstallLocalPluginResponse;
+  | InstallLocalPluginResponse
+  | UpdateLocalPluginResponse;
 
 export class PluginService {
   static async list(): Promise<Plugin[]> {
@@ -49,6 +53,15 @@ export class PluginService {
       InstallLocalPluginRequest,
       InstallLocalPluginResponse
     >(InstallLocalPluginEndpoint, { path });
+
+    return resp.data;
+  }
+
+  static async updateLocal(path: string) {
+    const resp = await post<
+      UpdateLocalPluginRequest,
+      UpdateLocalPluginResponse
+    >(UpdateLocalPluginEndpoint, { path });
 
     return resp.data;
   }

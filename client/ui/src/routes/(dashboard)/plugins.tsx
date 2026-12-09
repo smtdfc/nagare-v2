@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  FolderOpenIcon,
   Loader2Icon,
   MoreHorizontalIcon,
   OctagonXIcon,
@@ -52,11 +51,11 @@ import {
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { getErrorMessage } from "@/lib/error";
+import { isDesktopEnvironment } from "@/lib/environment";
 import { cn } from "@/lib/utils";
 import { pluginsQuery, usePluginStatus, usePlugins } from "@/queries/plugin";
 import { PluginService, type PluginUploadResponse } from "@/services/plugin";
@@ -338,12 +337,19 @@ function InstallPluginDialog({
   });
 
   const localMutation = useMutation({
-    mutationFn: () => PluginService.installLocal(localPath.trim()),
+    mutationFn: () => {
+      const path = localPath.trim();
+      return target
+        ? PluginService.updateLocal(path)
+        : PluginService.installLocal(path);
+    },
     onSuccess: handleSaved,
     onError: handleError,
   });
 
   const isPending = saveMutation.isPending || localMutation.isPending;
+  const isDesktop = isDesktopEnvironment();
+  const pluginName = target?.name || target?.packageName || "this plugin";
 
   return (
     <Dialog
@@ -359,62 +365,45 @@ function InstallPluginDialog({
           </DialogTitle>
           <DialogDescription>
             {target
-              ? `Replace ${target.name || target.packageName} with a new package file.`
-              : "Upload a .nagare_plugin package. An optional detached signature (.sig) can be provided."}
+              ? isDesktop
+                ? `Enter the path to the new package file for ${pluginName}.`
+                : `Replace ${pluginName} with a new package file.`
+              : isDesktop
+                ? "Enter the path to a .nagare_plugin package on this machine."
+                : "Upload a .nagare_plugin package. An optional detached signature (.sig) can be provided."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
-          <PluginFileField
-            key={`package-${open}`}
-            label="Plugin package"
-            accept=".nagare_plugin"
-            file={file}
-            onChange={setFile}
-          />
-          <PluginFileField
-            key={`signature-${open}`}
-            label="Signature (optional)"
-            accept=".sig"
-            file={signature}
-            onChange={setSignature}
-          />
-
-          {!target ? (
+          {isDesktop ? (
+            <div className="flex flex-col gap-1.5">
+              <Label>Package path</Label>
+              <Input
+                value={localPath}
+                onChange={(event) => setLocalPath(event.target.value)}
+                placeholder="/path/to/plugin.nagare_plugin"
+                className="font-mono text-xs"
+                disabled={isPending}
+              />
+            </div>
+          ) : (
             <>
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <Separator className="flex-1" />
-                or
-                <Separator className="flex-1" />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label>Install from local path</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    value={localPath}
-                    onChange={(event) => setLocalPath(event.target.value)}
-                    placeholder="/path/to/plugin.nagare_plugin"
-                    className="font-mono text-xs"
-                    disabled={isPending}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!localPath.trim() || isPending}
-                    onClick={() => localMutation.mutate()}
-                  >
-                    {localMutation.isPending ? (
-                      <Loader2Icon className="animate-spin" />
-                    ) : (
-                      <FolderOpenIcon />
-                    )}
-                    Install
-                  </Button>
-                </div>
-              </div>
+              <PluginFileField
+                key={`package-${open}`}
+                label="Plugin package"
+                accept=".nagare_plugin"
+                file={file}
+                onChange={setFile}
+              />
+              <PluginFileField
+                key={`signature-${open}`}
+                label="Signature (optional)"
+                accept=".sig"
+                file={signature}
+                onChange={setSignature}
+              />
             </>
-          ) : null}
+          )}
         </div>
 
         <DialogFooter>
@@ -424,12 +413,14 @@ function InstallPluginDialog({
             Cancel
           </DialogClose>
           <Button
-            disabled={!file || isPending}
-            onClick={() => saveMutation.mutate()}
+            disabled={
+              (isDesktop ? !localPath.trim() : !file) || isPending
+            }
+            onClick={() =>
+              isDesktop ? localMutation.mutate() : saveMutation.mutate()
+            }
           >
-            {saveMutation.isPending ? (
-              <Loader2Icon className="animate-spin" />
-            ) : null}
+            {isPending ? <Loader2Icon className="animate-spin" /> : null}
             {target ? "Update" : "Install"}
           </Button>
         </DialogFooter>

@@ -2,6 +2,7 @@ import { NagareUIBindings } from "@nagare-app/ui";
 import { invoke } from "@tauri-apps/api/core";
 
 window.__nagareUIBindings = {
+  environment: "desktop",
   kv: {
     async set(name, value) {
       await invoke("kv_set", { name, value });

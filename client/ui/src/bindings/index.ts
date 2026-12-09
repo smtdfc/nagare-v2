@@ -3,7 +3,10 @@ type KVStorage = {
   get(name: string): Promise<string | null>;
 };
 
+export type UIEnvironment = "desktop" | "web";
+
 export interface NagareUIBindings {
+  environment: UIEnvironment;
   kv: KVStorage;
 }
 
