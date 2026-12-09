@@ -4,18 +4,13 @@ import { MessageScrollerProvider } from "@/components/ui/message-scroller";
 import { useConversation } from "@/hooks/use-conversation";
 import { getErrorMessage } from "@/lib/error";
 import { queryClient } from "@/lib/query-client";
-import { getWebsocketInstance } from "@/lib/websocket";
 import { useSession } from "@/queries/session";
+import {
+  ConversationStream,
+  ConversationSubscription,
+} from "@/services/conversation-stream";
 import { SessionService } from "@/services/session";
 import { ConversationMessage } from "@/types/conversation-message";
-import {
-  ConversationMessagePayload,
-  ListenConversationErrorPayload,
-  ListenConversationPayload,
-  Payload,
-  UnlistenConversationErrorPayload,
-  UnlistenConversationPayload,
-} from "@nagare-app/dtos";
 import { ModelData } from "@/types/model";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -57,7 +52,7 @@ function RouteComponent() {
   ]);
   const flushed = useRef(false);
   const sending = useRef(false);
-  const listenReady = useRef<Promise<void> | null>(null);
+  const stream = useRef<ConversationSubscription | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
 
@@ -67,7 +62,7 @@ function RouteComponent() {
     setIsSending(true);
     setIsStreaming(true);
     try {
-      await listenReady.current;
+      await stream.current?.ready;
       await SessionService.sendMessage(id, { text: text.trim() });
     } catch (error) {
       setIsStreaming(false);
@@ -104,93 +99,47 @@ function RouteComponent() {
   );
 
   useEffect(() => {
-    let cancelled = false;
-    let websocket: Awaited<ReturnType<typeof getWebsocketInstance>> | null =
-      null;
-    let markReady: () => void = () => {};
-    const ready = new Promise<void>((resolve) => {
-      markReady = resolve;
+    let disposed = false;
+
+    const subscription = ConversationStream.subscribe(id, (message) => {
+      if (!disposed) onStream(message);
     });
-    listenReady.current = ready;
+    stream.current = subscription;
 
-    const handleMessage = (payload: Payload<ConversationMessagePayload>) => {
-      if (!cancelled) onStream(payload.data.message as ConversationMessage);
-    };
-
-    const unlisten = async () => {
-      if (!websocket) return;
-      try {
-        await websocket.request<
-          UnlistenConversationPayload,
-          any,
-          UnlistenConversationErrorPayload
-        >(
-          "conversation:unlisten",
-          { session_id: id },
-          "conversation:unlisten:success",
-          "conversation:unlisten:error",
-        );
-      } catch (error) {
-        console.error("Failed to stop listening conversation", error);
-      }
-    };
-
-    const listen = async () => {
-      const ws = await getWebsocketInstance();
-      websocket = ws;
-      if (cancelled) return;
-
-      await ws.request<
-        ListenConversationPayload,
-        any,
-        ListenConversationErrorPayload
-      >(
-        "conversation:listen",
-        { session_id: id },
-        "conversation:listen:success",
-        "conversation:listen:error",
-      );
-
-      if (cancelled) {
-        await unlisten();
-        return;
-      }
-      ws.on("conversation:message", handleMessage);
-      markReady();
+    const flushPending = async () => {
+      if (disposed) return;
 
       const pending = queryClient.getQueryData<ChatInputSubmission>([
-        "chat",
+        "conversation",
         id,
       ]);
-      if (pending && !flushed.current) {
-        flushed.current = true;
-        setIsSending(true);
-        setIsStreaming(true);
-        try {
-          await SessionService.sendMessage(id, { text: pending.text });
-          queryClient.removeQueries({ queryKey: ["conversation", id] });
-        } catch (error) {
-          flushed.current = false;
-          setIsStreaming(false);
-          console.error("Failed to send pending message", error);
-        } finally {
-          setIsSending(false);
-        }
+      if (!pending || flushed.current) return;
+
+      flushed.current = true;
+      setIsSending(true);
+      setIsStreaming(true);
+      try {
+        await SessionService.sendMessage(id, { text: pending.text });
+        queryClient.removeQueries({ queryKey: ["conversation", id] });
+      } catch (error) {
+        flushed.current = false;
+        setIsStreaming(false);
+        console.error("Failed to send pending message", error);
+      } finally {
+        setIsSending(false);
       }
     };
 
-    void listen()
-      .catch((error) => {
-        console.error("Failed to listen conversation", error);
-      })
-      .finally(markReady);
+    void subscription.ready.then(flushPending).catch((error) => {
+      if (!disposed) console.error("Failed to listen conversation", error);
+    });
 
     return () => {
-      cancelled = true;
-      markReady();
-      if (listenReady.current === ready) listenReady.current = null;
-      websocket?.off("conversation:message", handleMessage);
-      void unlisten();
+      disposed = true;
+      stream.current = null;
+      void subscription.close().catch((error) => {
+        console.error("Failed to stop listening conversation", error);
+      });
     };
   }, [id, onStream]);
 
