@@ -8,10 +8,11 @@ const (
 )
 
 type Session struct {
-	ID       string
-	Title    string
-	Type     SessionType
-	PluginID string
+	ID        string
+	Title     string
+	Type      SessionType
+	PluginID  string
+	ChannelID string
 
 	CurrentModel      string
 	CurrentProviderID string
