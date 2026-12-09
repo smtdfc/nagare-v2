@@ -43,6 +43,7 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 		sessionRepo,
 		repositories.NewMessageRepository(db),
 		repositories.NewPluginRepository(db),
+		repositories.NewChannelRepository(db),
 		manager,
 		nil,
 	)

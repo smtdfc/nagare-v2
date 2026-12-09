@@ -82,6 +82,11 @@ func (h *PluginHost) handleSendChatMessage(connection ipcContract.Connection, ev
 		return
 	}
 
+	if err := h.sessionMgr.EnsureChannelAllowsMessages(context.Background(), session.ID); err != nil {
+		_ = send(connection, contracts.SendChatMessageFailedEvent, &contracts.SendChatMessageFailedEventPayload{Cause: err.Error()}, event.RequestID)
+		return
+	}
+
 	err = h.eventBus.Publish(eventbus.SendConversationMessageEvent, eventbus.Payload{
 		Data: eventbus.SendConversationMessage{
 			InvokeID:  h.newInvokeID(),

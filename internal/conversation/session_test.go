@@ -37,6 +37,7 @@ func newSessionTestManager(t *testing.T) (*SessionManager, *bun.DB) {
 		repo,
 		repositories.NewMessageRepository(db),
 		repositories.NewPluginRepository(db),
+		repositories.NewChannelRepository(db),
 		providerMgr,
 		nil,
 	), db
@@ -122,7 +123,7 @@ func TestSessionManager_GetWrongType(t *testing.T) {
 	manager, _ := newSessionTestManager(t)
 	ctx := context.Background()
 
-	plugin, err := manager.createSession(ctx, &domains.Session{Title: "Plugin chat"}, domains.PluginSession, "plugin-1")
+	plugin, err := manager.createSession(ctx, &domains.Session{Title: "Plugin chat"}, domains.PluginSession, "plugin-1", "telegram:1")
 	require.NoError(t, err)
 
 	_, err = manager.GetUserSession(ctx, plugin.ID)
@@ -200,4 +201,78 @@ func TestSessionManager_PrepareConversationMissingSession(t *testing.T) {
 	_, err := manager.prepareConversation(context.Background(), "missing")
 
 	assert.Equal(t, apperrors.ErrSessionNotFound, err)
+}
+
+func TestSessionManager_UserSessionCreatesChannel(t *testing.T) {
+	manager, _ := newSessionTestManager(t)
+	ctx := context.Background()
+
+	session, err := manager.CreateUserSession(ctx, &domains.Session{Title: "Chat"})
+	require.NoError(t, err)
+
+	channel, err := manager.GetChannelBySessionID(ctx, session.ID)
+	require.NoError(t, err)
+	assert.Equal(t, session.ID, channel.SessionID)
+	assert.Equal(t, "", channel.ExternalID)
+	assert.Equal(t, "", channel.PluginID)
+	assert.True(t, channel.IsActive)
+	assert.True(t, channel.AllowMessages)
+
+	_, err = manager.DeleteUserSession(ctx, session.ID)
+	require.NoError(t, err)
+
+	_, err = manager.GetChannelBySessionID(ctx, session.ID)
+	assert.Equal(t, apperrors.ErrChannelNotFound, err)
+}
+
+func TestSessionManager_PreparePluginSessionChannelLifecycle(t *testing.T) {
+	manager, db := newSessionTestManager(t)
+	ctx := context.Background()
+
+	plugin := &domains.Plugin{
+		PackageName:     "com.example.telegram",
+		Name:            "Telegram",
+		Features:        []domains.Feature{domains.ChatFeature},
+		Version:         "1.0.0",
+		SignatureStatus: domains.SignatureStatusUnsigned,
+		IsActive:        true,
+	}
+	require.NoError(t, repositories.NewPluginRepository(db).Create(ctx, plugin))
+
+	session, err := manager.PreparePluginSession(ctx, "telegram:42", plugin.ID)
+	require.NoError(t, err)
+
+	again, err := manager.PreparePluginSession(ctx, "telegram:42", plugin.ID)
+	require.NoError(t, err)
+	assert.Equal(t, session.ID, again.ID)
+
+	resolved, err := manager.GetPluginSessionByChannel(ctx, "telegram:42", plugin.ID)
+	require.NoError(t, err)
+	assert.Equal(t, session.ID, resolved.ID)
+
+	channel, err := manager.GetChannelBySessionID(ctx, session.ID)
+	require.NoError(t, err)
+	assert.Equal(t, plugin.ID, channel.PluginID)
+	assert.Equal(t, "telegram:42", channel.ExternalID)
+	assert.True(t, channel.IsActive)
+	assert.True(t, channel.AllowMessages)
+	require.NoError(t, manager.EnsureChannelAllowsMessages(ctx, session.ID))
+
+	inactive := false
+	updated, err := manager.UpdateChannel(ctx, channel.ID, &inactive, nil)
+	require.NoError(t, err)
+	assert.False(t, updated.IsActive)
+	assert.True(t, updated.AllowMessages)
+	assert.Equal(t, apperrors.ErrChannelDisabled, manager.EnsureChannelAllowsMessages(ctx, session.ID))
+
+	active := true
+	allow := false
+	updated, err = manager.UpdateChannel(ctx, channel.ID, &active, &allow)
+	require.NoError(t, err)
+	assert.True(t, updated.IsActive)
+	assert.False(t, updated.AllowMessages)
+	assert.Equal(t, apperrors.ErrChannelMessagesNotAllowed, manager.EnsureChannelAllowsMessages(ctx, session.ID))
+
+	_, err = manager.UpdateChannel(ctx, "missing", &active, nil)
+	assert.Equal(t, apperrors.ErrChannelNotFound, err)
 }

@@ -33,6 +33,7 @@ func newConversationTestManager(t *testing.T) (*ConversationManager, *SessionMan
 		sessionRepo,
 		messageRepo,
 		repositories.NewPluginRepository(db),
+		repositories.NewChannelRepository(db),
 		providerMgr,
 		nil,
 	)

@@ -52,6 +52,7 @@ func newTestWorker(t *testing.T, providerURL string, poolSize int) (*Worker, *ev
 		sessionRepo,
 		repositories.NewMessageRepository(db),
 		repositories.NewPluginRepository(db),
+		repositories.NewChannelRepository(db),
 		providerMgr,
 		nil,
 	)

@@ -44,6 +44,7 @@ func newTestSessionController(t *testing.T) (*SessionController, *bun.DB) {
 		repo,
 		repositories.NewMessageRepository(db),
 		repositories.NewPluginRepository(db),
+		repositories.NewChannelRepository(db),
 		providerMgr,
 		nil,
 	)

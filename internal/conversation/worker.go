@@ -80,6 +80,10 @@ func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data
 	}
 	pluginID = conversation.Session.PluginID
 
+	if channel, err := w.sessionMgr.GetChannelBySessionID(ctx, data.SessionID); err == nil && channel != nil {
+		data.ChannelID = channel.ExternalID
+	}
+
 	if conversation.Session.CurrentProviderID == "" {
 		fail(apperrors.ErrChatModelProviderNotSet)
 		return

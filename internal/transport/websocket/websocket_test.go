@@ -253,6 +253,7 @@ func TestConversationHandler_OnListen_JoinsRoomForValidSession(t *testing.T) {
 		repositories.NewSessionRepository(db),
 		repositories.NewMessageRepository(db),
 		repositories.NewPluginRepository(db),
+		repositories.NewChannelRepository(db),
 		nil,
 		nil,
 	)
@@ -280,7 +281,7 @@ func TestConversationHandler_OnListen_JoinsRoomForValidSession(t *testing.T) {
 func TestConversationHandler_OnListen_ReturnsErrorForInvalidPayload(t *testing.T) {
 	coordinator := newTestCoordinator()
 	s := &melody.Session{}
-	handler := NewConversationHandler(conversation.NewSessionManager(logger.NewLogger(), nil, nil, nil, nil, nil), logger.NewLogger())
+	handler := NewConversationHandler(conversation.NewSessionManager(logger.NewLogger(), nil, nil, nil, nil, nil, nil), logger.NewLogger())
 
 	payload := &dtos.Payload[any]{
 		Event:     dtos.ListenConversation,
@@ -322,6 +323,7 @@ func TestConversationHandler_OnListen_ReturnsErrorForMissingSession(t *testing.T
 		repositories.NewSessionRepository(db),
 		repositories.NewMessageRepository(db),
 		repositories.NewPluginRepository(db),
+		repositories.NewChannelRepository(db),
 		nil,
 		nil,
 	)
@@ -354,6 +356,7 @@ func TestCoordinator_Start_RegistersConversationHandler(t *testing.T) {
 		repositories.NewSessionRepository(db),
 		repositories.NewMessageRepository(db),
 		repositories.NewPluginRepository(db),
+		repositories.NewChannelRepository(db),
 		nil,
 		nil,
 	)
