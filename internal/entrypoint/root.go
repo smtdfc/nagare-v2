@@ -1,13 +1,17 @@
 package entrypoint
 
 import (
+	"context"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"github.com/smtdfc/nagare/core/conversation"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
+	pluginHost "github.com/smtdfc/nagare/core/plugin/host"
+	pluginManager "github.com/smtdfc/nagare/core/plugin/manager"
 	"github.com/smtdfc/nagare/core/transport"
+	ipcTransport "github.com/smtdfc/nagare/core/transport/ipc"
 	ws "github.com/smtdfc/nagare/core/transport/websocket"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/uptrace/bun"
@@ -18,6 +22,9 @@ type Entrypoint struct {
 	dataDirInitializer *filesystem.DataDirInitializer
 	conversationWorker *conversation.Worker
 	websocketWorker    *ws.WebsocketWorker
+	ipcHost            *ipcTransport.IPCHost
+	pluginHost         *pluginHost.PluginHost
+	pluginMgr          *pluginManager.PluginManager
 	db                 *bun.DB
 
 	Logger *logger.Logger
@@ -39,6 +46,21 @@ func (e *Entrypoint) Start() error {
 	e.Logger.Info("Starting websocket worker")
 	e.websocketWorker.Do()
 
+	e.Logger.Info("Starting ipc gateway")
+	e.ipcHost.AddHandler(e.pluginHost)
+	e.pluginMgr.SetSocketPath(e.ipcHost.SocketPath())
+	if err := e.ipcHost.Start(); err != nil {
+		return err
+	}
+
+	e.Logger.Info("Starting plugin host")
+	e.pluginHost.Start()
+
+	e.Logger.Info("Starting plugins")
+	if err := e.pluginMgr.StartAll(context.Background()); err != nil {
+		e.Logger.Warn("start plugins failed", "err", err)
+	}
+
 	e.Logger.Info("Starting gateway")
 	e.gateway.Start()
 
@@ -48,6 +70,17 @@ func (e *Entrypoint) Start() error {
 }
 
 func (e *Entrypoint) Shutdown() error {
+	e.Logger.Info("Stopping plugins")
+	if e.pluginMgr != nil {
+		_ = e.pluginMgr.StopAll(context.Background())
+	}
+	if e.pluginHost != nil {
+		e.pluginHost.Close()
+	}
+	if e.ipcHost != nil {
+		_ = e.ipcHost.Stop()
+	}
+
 	e.Logger.Info("Disconnecting from the database")
 	err := e.db.Close()
 	if err != nil {
@@ -59,7 +92,7 @@ func (e *Entrypoint) Shutdown() error {
 
 // @Injectable
 // @Root
-func Run(dataDirInitializer *filesystem.DataDirInitializer, websocketWorker *ws.WebsocketWorker, db *bun.DB, logger *logger.Logger, gateway *transport.Gateway, conversationWorker *conversation.Worker) *Entrypoint {
+func Run(dataDirInitializer *filesystem.DataDirInitializer, websocketWorker *ws.WebsocketWorker, db *bun.DB, logger *logger.Logger, gateway *transport.Gateway, conversationWorker *conversation.Worker, ipcHost *ipcTransport.IPCHost, pluginHost *pluginHost.PluginHost, pluginMgr *pluginManager.PluginManager) *Entrypoint {
 	return &Entrypoint{
 		dataDirInitializer: dataDirInitializer,
 		db:                 db,
@@ -67,5 +100,8 @@ func Run(dataDirInitializer *filesystem.DataDirInitializer, websocketWorker *ws.
 		gateway:            gateway,
 		conversationWorker: conversationWorker,
 		websocketWorker:    websocketWorker,
+		ipcHost:            ipcHost,
+		pluginHost:         pluginHost,
+		pluginMgr:          pluginMgr,
 	}
 }
