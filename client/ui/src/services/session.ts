@@ -22,6 +22,9 @@ import {
   SendMessageResponse,
   Session,
   SessionCreate,
+  RenameSessionEndpoint,
+  RenameSessionRequest,
+  RenameSessionResponse,
   SwitchModelEndpoint,
   SwitchModelRequest,
   SwitchModelResponse,
@@ -101,6 +104,19 @@ export class SessionService {
       );
 
       return resp.data;
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  static async renameSession(id: string, title: string) {
+    try {
+      const resp = await put<RenameSessionRequest, RenameSessionResponse>(
+        RenameSessionEndpoint.replace(":id", id),
+        { title },
+      );
+
+      return resp.data.session as Session;
     } catch (err) {
       throw err;
     }

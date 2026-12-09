@@ -1,5 +1,5 @@
 import { Session } from "@nagare-app/dtos";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   SidebarMenuAction,
   SidebarMenuButton,
@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { Input } from "./ui/input";
 import { toast } from "./ui/toast";
 import { getErrorMessage } from "@/lib/error";
 import { queryClient } from "@/lib/query-client";
@@ -34,6 +35,49 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
     shouldThrow: false,
   });
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(session.title);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const editingRef = useRef(false);
+
+  const startRename = () => {
+    setDraftTitle(session.title);
+    editingRef.current = true;
+    setIsEditing(true);
+  };
+
+  const cancelRename = () => {
+    editingRef.current = false;
+    setIsEditing(false);
+  };
+
+  const commitRename = async () => {
+    if (!editingRef.current) return;
+    editingRef.current = false;
+    setIsEditing(false);
+
+    const title = draftTitle.trim();
+    if (!title || title === session.title) return;
+
+    setIsRenaming(true);
+    try {
+      const updated = await SessionService.renameSession(session.id, title);
+      queryClient.setQueryData<Session[]>(
+        sessionsQuery.queryKey,
+        (current = []) =>
+          current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      queryClient.setQueryData(sessionQuery(updated.id).queryKey, updated);
+    } catch (error) {
+      toast.add({
+        type: "error",
+        description: getErrorMessage(error),
+        priority: "high",
+      });
+    } finally {
+      setIsRenaming(false);
+    }
+  };
 
   const handleDelete = async () => {
     if (isDeleting) return;
@@ -64,6 +108,29 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
     }
   };
 
+  if (isEditing) {
+    return (
+      <SidebarMenuItem>
+        <Input
+          value={draftTitle}
+          disabled={isRenaming}
+          autoFocus
+          onFocus={(event) => event.currentTarget.select()}
+          onChange={(event) => setDraftTitle(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              void commitRename();
+            } else if (event.key === "Escape") {
+              cancelRename();
+            }
+          }}
+          onBlur={() => void commitRename()}
+          aria-label="Session title"
+        />
+      </SidebarMenuItem>
+    );
+  }
+
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
@@ -88,7 +155,7 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
           align={isMobile ? "end" : "start"}
         >
           <DropdownMenuGroup>
-            <DropdownMenuItem>
+            <DropdownMenuItem disabled={isDeleting} onClick={startRename}>
               <PencilIcon className="text-muted-foreground" />
               <span>Rename</span>
             </DropdownMenuItem>
