@@ -2,9 +2,7 @@ package message
 
 import "github.com/google/uuid"
 
-var (
-	HumanApprovalRequest MessageType = "HumanApprovalRequest"
-)
+const HumanApprovalRequest MessageType = "HumanApprovalRequest"
 
 type HumanApprovalRequestMessage struct {
 	ID        string      `json:"id"`

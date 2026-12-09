@@ -2,7 +2,7 @@ package message
 
 import "github.com/google/uuid"
 
-var (
+const (
 	ToolCall       MessageType = "ToolCall"
 	ToolCallResult MessageType = "ToolCallResult"
 	ToolPromote    MessageType = "ToolPromote"

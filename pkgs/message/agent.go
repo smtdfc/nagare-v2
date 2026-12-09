@@ -2,7 +2,7 @@ package message
 
 import "github.com/google/uuid"
 
-var (
+const (
 	AgentStarted         MessageType = "AgentStarted"
 	AgentEnded           MessageType = "AgentEnded"
 	AgentInvocationError MessageType = "AgentInvocationError"

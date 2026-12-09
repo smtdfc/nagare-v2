@@ -2,13 +2,12 @@ package message
 
 import "github.com/google/uuid"
 
-var (
-	Text MessageType = "text"
-)
+const Text MessageType = "text"
 
+//go2ts:enum
 type Role string
 
-var (
+const (
 	User   Role = "user"
 	Agent  Role = "agent"
 	System Role = "system"

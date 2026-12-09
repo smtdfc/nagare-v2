@@ -2,9 +2,7 @@ package message
 
 import "github.com/google/uuid"
 
-var (
-	ResponseFailed MessageType = "ResponseFailed"
-)
+const ResponseFailed MessageType = "ResponseFailed"
 
 type ResponseFailedMessage struct {
 	ID       string      `json:"id"`

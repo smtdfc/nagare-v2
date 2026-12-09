@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-var (
+const (
 	CronJobTrigger MessageType = "CronJobTrigger"
 	CronJobCreated MessageType = "CronJobCreated"
 )

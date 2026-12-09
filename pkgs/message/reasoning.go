@@ -2,9 +2,7 @@ package message
 
 import "github.com/google/uuid"
 
-var (
-	Reasoning MessageType = "Reasoning"
-)
+const Reasoning MessageType = "Reasoning"
 
 type ReasoningMessage struct {
 	ID       string      `json:"id"`
