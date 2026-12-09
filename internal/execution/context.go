@@ -3,16 +3,23 @@ package execution
 import (
 	"context"
 
+	"github.com/smtdfc/nagare/core/hil"
 	"github.com/smtdfc/nagare/core/tool"
 )
 
 type Context struct {
 	context.Context
 	ToolMgr *tool.Manager
+	HIL     *hil.Manager
 }
 
 func (c *Context) WithToolManager(toolMgr *tool.Manager) *Context {
 	c.ToolMgr = toolMgr
+	return c
+}
+
+func (c *Context) WithHIL(HIL *hil.Manager) *Context {
+	c.HIL = HIL
 	return c
 }
 

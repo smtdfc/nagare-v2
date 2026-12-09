@@ -1,6 +1,6 @@
 package domains
 
-type GeneralSetting struct {
+type ConversationSetting struct {
 	DefaultChatModel         string
 	DefaultChatModelProvider string
 	MaxOutputToken           *int
@@ -9,7 +9,7 @@ type GeneralSetting struct {
 	SummaryModelProvider string
 }
 
-type GeneralSettingUpdate struct {
+type ConversationSettingUpdate struct {
 	DefaultChatModel         *string
 	DefaultChatModelProvider *string
 	MaxOutputToken           *int

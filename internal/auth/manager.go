@@ -14,7 +14,7 @@ const (
 	authKeyName  = "nagare:authentication"
 	tokenSubject = "user-123"
 	tokenIssuer  = "nagare"
-	tokenTTL     = 15 * time.Minute
+	tokenTTL     = 48 * time.Hour
 )
 
 type AuthenticationManager struct {

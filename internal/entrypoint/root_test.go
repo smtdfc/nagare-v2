@@ -46,10 +46,11 @@ func newTestEntrypoint(t *testing.T) *Entrypoint {
 			controllers.NewSettingController(nil),
 			controllers.NewAuthController(nil),
 		),
+		nil,
 	)
 	gateway := transport.NewGateway(server, nil)
 	conversationQueue := queues.NewConversationMessageQueue()
-	worker := conversation.NewWorker(log, nil, nil, nil, nil, nil, nil, conversationQueue, tool.NewToolManager())
+	worker := conversation.NewWorker(log, nil, nil, nil, nil, nil, nil, conversationQueue, tool.NewToolManager(), nil)
 	websocketWorker := ws.NewWebsocketWorker(conversationQueue, nil, log)
 	entry := Run(initializer, websocketWorker, db, log, gateway, worker)
 	require.NotNil(t, entry)
