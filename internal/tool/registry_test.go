@@ -170,3 +170,42 @@ func TestManager_Call_PropagatesToolError(t *testing.T) {
 	require.Error(t, err)
 	assert.ErrorIs(t, err, assert.AnError)
 }
+
+func TestRegistry_RegisterPluginTool_RejectsBuiltinName(t *testing.T) {
+	registry := NewToolRegistry()
+	registry.Register(&fakeTool{name: "lookup"}, true)
+
+	err := registry.RegisterPluginTool(&fakeTool{name: "lookup"}, "plugin-1", true)
+
+	require.Error(t, err)
+}
+
+func TestRegistry_RegisterPluginTool_RejectsOtherOwner(t *testing.T) {
+	registry := NewToolRegistry()
+
+	require.NoError(t, registry.RegisterPluginTool(&fakeTool{name: "lookup"}, "plugin-1", true))
+	err := registry.RegisterPluginTool(&fakeTool{name: "lookup"}, "plugin-2", true)
+
+	require.Error(t, err)
+}
+
+func TestRegistry_UnregisterPluginTools_RemovesOnlyOwnedTools(t *testing.T) {
+	registry := NewToolRegistry()
+	registry.Register(&fakeTool{name: "builtin"}, true)
+	require.NoError(t, registry.RegisterPluginTool(&fakeTool{name: "plugin-a"}, "plugin-1", true))
+	require.NoError(t, registry.RegisterPluginTool(&fakeTool{name: "plugin-b"}, "plugin-2", true))
+
+	removed := registry.UnregisterPluginTools("plugin-1")
+
+	assert.Equal(t, []string{"plugin-a"}, removed)
+	assert.Nil(t, registry.FindByName("plugin-a"))
+	assert.NotNil(t, registry.FindByName("plugin-b"))
+	assert.NotNil(t, registry.FindByName("builtin"))
+}
+
+func TestRegistry_AvailableCategories_IncludesPluginCategories(t *testing.T) {
+	registry := NewToolRegistry()
+	registry.RegisterPluginCategories("plugin-1", map[string]string{"tool:plugin:chat": "chat tools"})
+
+	assert.Contains(t, registry.AvailableCategories(), "tool:plugin:chat")
+}

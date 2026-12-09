@@ -1,8 +1,10 @@
 package tool
 
 import (
+	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/smtdfc/nagare/core/tool/base"
 	"github.com/smtdfc/nagare/core/tool/builtins"
@@ -11,13 +13,19 @@ import (
 type Metadata struct {
 	tool            base.ITool[any, any]
 	routingRequired bool
+	pluginID        string
 }
 
 type Registry struct {
-	tools map[string]Metadata
+	mu         sync.RWMutex
+	tools      map[string]Metadata
+	pluginCats map[string]map[string]string
 }
 
 func (t *Registry) FindByName(toolName string) base.ITool[any, any] {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
 	if metadata, exist := t.tools[toolName]; exist {
 		return metadata.tool
 	}
@@ -27,19 +35,94 @@ func (t *Registry) FindByName(toolName string) base.ITool[any, any] {
 
 func NewToolRegistry() *Registry {
 	return &Registry{
-		tools: map[string]Metadata{},
+		tools:      map[string]Metadata{},
+		pluginCats: map[string]map[string]string{},
 	}
 }
 
 func (t *Registry) Register(tool base.ITool[any, any], routingRequired bool) {
 	name := tool.GetName()
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
 	t.tools[name] = Metadata{
 		tool:            tool,
 		routingRequired: routingRequired,
 	}
 }
 
+func (t *Registry) RegisterPluginTool(tool base.ITool[any, any], pluginID string, routingRequired bool) error {
+	name := strings.TrimSpace(tool.GetName())
+	pluginID = strings.TrimSpace(pluginID)
+	if name == "" {
+		return fmt.Errorf("plugin tool name cannot be empty")
+	}
+	if pluginID == "" {
+		return fmt.Errorf("plugin id cannot be empty")
+	}
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if existing, exist := t.tools[name]; exist {
+		if existing.pluginID == "" {
+			return fmt.Errorf("tool %q is reserved by a built-in tool", name)
+		}
+		if existing.pluginID != pluginID {
+			return fmt.Errorf("tool %q is already registered by another plugin", name)
+		}
+	}
+
+	t.tools[name] = Metadata{
+		tool:            tool,
+		routingRequired: routingRequired,
+		pluginID:        pluginID,
+	}
+
+	return nil
+}
+
+func (t *Registry) UnregisterPluginTools(pluginID string) []string {
+	pluginID = strings.TrimSpace(pluginID)
+	if pluginID == "" {
+		return nil
+	}
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	removed := make([]string, 0)
+	for name, metadata := range t.tools {
+		if metadata.pluginID != pluginID {
+			continue
+		}
+
+		delete(t.tools, name)
+		removed = append(removed, name)
+	}
+	sort.Strings(removed)
+
+	delete(t.pluginCats, pluginID)
+	return removed
+}
+
+func (t *Registry) RegisterPluginCategories(pluginID string, categories map[string]string) {
+	pluginID = strings.TrimSpace(pluginID)
+	if pluginID == "" {
+		return
+	}
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	t.pluginCats[pluginID] = categories
+}
+
 func (t *Registry) GetToolList() []base.ITool[any, any] {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
 	list := make([]base.ITool[any, any], 0, len(t.tools))
 	for _, metadata := range t.tools {
 		list = append(list, metadata.tool)
@@ -53,6 +136,9 @@ func (t *Registry) GetAvailableTools(promoted []string) []base.ITool[any, any] {
 	for _, name := range promoted {
 		promotedSet[name] = struct{}{}
 	}
+
+	t.mu.RLock()
+	defer t.mu.RUnlock()
 
 	list := make([]base.ITool[any, any], 0, len(t.tools))
 	for name, metadata := range t.tools {
@@ -68,6 +154,9 @@ func (t *Registry) GetAvailableTools(promoted []string) []base.ITool[any, any] {
 }
 
 func (t *Registry) AvailableCategories() []string {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
 	set := make(map[string]struct{})
 	for _, metadata := range t.tools {
 		if !metadata.routingRequired {
@@ -75,6 +164,11 @@ func (t *Registry) AvailableCategories() []string {
 		}
 		for _, category := range metadata.tool.GetCategories() {
 			set[category] = struct{}{}
+		}
+	}
+	for _, categories := range t.pluginCats {
+		for name := range categories {
+			set[name] = struct{}{}
 		}
 	}
 
@@ -95,6 +189,9 @@ func (t *Registry) Search(categories []string) []ToolSearchMatch {
 		}
 		wanted[normalized] = struct{}{}
 	}
+
+	t.mu.RLock()
+	defer t.mu.RUnlock()
 
 	matches := make([]ToolSearchMatch, 0)
 	for name, metadata := range t.tools {
