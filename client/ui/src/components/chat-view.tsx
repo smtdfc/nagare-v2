@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { Loader2Icon } from "lucide-react";
 import { isTextMessage, isUserTextMessage } from "@/lib/conversation";
 import { ConversationMessage } from "@/types/conversation-message";
 import { useReducedMotion } from "motion/react";
@@ -16,11 +17,28 @@ import {
 type ChatViewProps = {
   messages: ConversationMessage[];
   sessionID?: string;
+  isStreaming?: boolean;
 };
+
+function awaitingModelOutput(messages: ConversationMessage[]): boolean {
+  const last = messages[messages.length - 1];
+  if (!last) return true;
+
+  switch (last.type) {
+    case "AgentStarted":
+    case "ToolCallResult":
+      return true;
+    case "text":
+      return isUserTextMessage(last);
+    default:
+      return false;
+  }
+}
 
 export const ChatView = memo(function ChatView({
   messages,
   sessionID,
+  isStreaming = false,
 }: ChatViewProps) {
   const shouldReduceMotion = useReducedMotion();
   const toolCalls = new Set<string>();
@@ -80,6 +98,21 @@ export const ChatView = memo(function ChatView({
               </MessageScrollerItem>
             );
           })}
+          {isStreaming && awaitingModelOutput(messages) ? (
+            <MessageScrollerItem
+              key="thinking-indicator"
+              messageId="thinking-indicator"
+            >
+              <Message>
+                <MessageContent>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Loader2Icon className="size-3.5 animate-spin" />
+                    <span>Thinking...</span>
+                  </div>
+                </MessageContent>
+              </Message>
+            </MessageScrollerItem>
+          ) : null}
         </MessageScrollerContent>
       </MessageScrollerViewport>
       <MessageScrollerButton />

@@ -271,7 +271,7 @@ function RouteComponent() {
     <MessageScrollerProvider>
       <div className="relative flex h-dvh w-full flex-col overflow-hidden">
         <div className="relative min-h-0 flex-1 overflow-hidden">
-          <ChatView messages={messages} sessionID={id} />
+          <ChatView messages={messages} sessionID={id} isStreaming={isStreaming} />
         </div>
         <div className="shrink-0 p-8 pt-0">
           <ChatComposer
