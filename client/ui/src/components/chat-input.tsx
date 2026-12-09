@@ -19,8 +19,8 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
-import { modelProviders, type ModelProvider } from "@/lib/models";
 import { cn } from "@/lib/utils";
+import { ModelData } from "@/types/model";
 
 const efforts = [
   { id: "low", name: "Low" },
@@ -30,7 +30,7 @@ const efforts = [
 
 export type ChatInputSubmission = {
   text: string;
-  model: string;
+  modelData: ModelData;
   effort: string;
 };
 
@@ -38,7 +38,7 @@ export type ChatInputProps = {
   value: string;
   onValueChange: (value: string) => void;
   onSubmit?: (submission: ChatInputSubmission) => void;
-  providers?: ModelProvider[];
+  modelData: ModelData;
   placeholder?: string;
   disabled?: boolean;
   autoFocus?: boolean;
@@ -50,20 +50,29 @@ export function ChatInput({
   value,
   onValueChange,
   onSubmit,
-  providers = modelProviders,
   placeholder = "Ask me anything about your computer...",
   disabled = false,
   autoFocus = false,
   className,
+  modelData,
   ref,
 }: ChatInputProps) {
-  const models = providers.flatMap((provider) => provider.models);
-  const [model, setModel] = React.useState(models[0]?.id ?? "");
   const [effort, setEffort] = React.useState(efforts[1].id);
   const formRef = React.useRef<HTMLFormElement>(null);
   const currentEffort =
     efforts.find((item) => item.id === effort) ?? efforts[1];
   const canSend = !disabled && value.trim().length > 0;
+  const [currentModelData, setCurrentModelData] = React.useState<ModelData>({
+    model: modelData.model,
+    provider: modelData.provider,
+  });
+
+  React.useEffect(() => {
+    setCurrentModelData({
+      model: modelData.model,
+      provider: modelData.provider,
+    });
+  }, [modelData.model, modelData.provider]);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,7 +80,7 @@ export function ChatInput({
       return;
     }
 
-    onSubmit?.({ text: value, model, effort });
+    onSubmit?.({ text: value, modelData: currentModelData, effort });
     onValueChange("");
   }
 
@@ -84,15 +93,18 @@ export function ChatInput({
             value={value}
             onChange={(event) => onValueChange(event.target.value)}
             placeholder={placeholder}
-            disabled={disabled}
             autoFocus={autoFocus}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing
+              ) {
                 event.preventDefault();
                 formRef.current?.requestSubmit();
               }
             }}
-            className="min-h-28 p-4 text-base md:text-base"
+            className="min-h-28 overflow-x-hidden p-4 text-base md:text-base"
           />
           <InputGroupAddon align="block-end" className="px-3 pb-3">
             <InputGroupButton
@@ -100,16 +112,13 @@ export function ChatInput({
               size="icon-sm"
               variant="outline"
               className="rounded-full"
-              disabled={disabled}
               aria-label="Attach"
             >
               <PlusIcon />
             </InputGroupButton>
             <ModelSelect
-              providers={providers}
-              value={model}
-              onValueChange={setModel}
-              disabled={disabled}
+              value={currentModelData}
+              onValueChange={(v) => setCurrentModelData(v)}
             />
             <DropdownMenu>
               <DropdownMenuTrigger

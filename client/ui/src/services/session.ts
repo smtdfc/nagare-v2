@@ -1,1 +1,124 @@
-export class SessionService {}
+import { del, get, post } from "@/lib/axios";
+import {
+  ApproveHILEndpoint,
+  ApproveHILRequest,
+  ApproveHILResponse,
+  CreateSessionEndpoint,
+  CreateSessionRequest,
+  CreateSessionResponse,
+  DeleteSessionEndpoint,
+  DeleteSessionResponse,
+  GetHistoryEndpoint,
+  GetHistoryResponse,
+  GetSessionEndpoint,
+  GetSessionResponse,
+  InputMessage,
+  ListSessionsEndpoint,
+  ListSessionsResponse,
+  SendMessageEndpoint,
+  SendMessageRequest,
+  SendMessageResponse,
+  Session,
+  SessionCreate,
+} from "@nagare-app/dtos";
+import { ConversationMessage } from "@/types/conversation-message";
+
+export class SessionService {
+  static async listSessions() {
+    try {
+      const resp = await get<ListSessionsResponse>(ListSessionsEndpoint);
+
+      return resp.data.sessions as Session[];
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  static async getSession(id: string) {
+    try {
+      const resp = await get<GetSessionResponse>(
+        GetSessionEndpoint.replace(":id", id),
+      );
+
+      return resp.data.session as Session;
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  static async createSession(props: SessionCreate) {
+    try {
+      const resp = await post<CreateSessionRequest, CreateSessionResponse>(
+        CreateSessionEndpoint,
+        {
+          session: props,
+        },
+      );
+
+      return resp.data.session as Session;
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  static async deleteSession(id: string) {
+    try {
+      const resp = await del<DeleteSessionResponse>(
+        DeleteSessionEndpoint.replace(":id", id),
+      );
+
+      return resp.data;
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  static async getHistory(id: string, cursor?: string | null) {
+    try {
+      const resp = await get<GetHistoryResponse>(
+        GetHistoryEndpoint.replace(":id", id),
+        cursor ? { params: { cursor } } : undefined,
+      );
+
+      return resp.data.messages as ConversationMessage[];
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  static async sendMessage(id: string, props: InputMessage) {
+    try {
+      const resp = await post<SendMessageRequest, SendMessageResponse>(
+        SendMessageEndpoint.replace(":id", id),
+        {
+          message: props,
+        },
+      );
+
+      return resp.data;
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  static async approveHIL(
+    sessionID: string,
+    requestID: string,
+    approved: boolean,
+    reason?: string,
+  ) {
+    try {
+      const resp = await post<ApproveHILRequest, ApproveHILResponse>(
+        ApproveHILEndpoint.replace(":id", sessionID).replace(
+          ":request_id",
+          requestID,
+        ),
+        { approved, reason },
+      );
+
+      return resp.data;
+    } catch (err) {
+      throw err;
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { getAuthStatus } from "@/lib/auth";
+import { AuthService } from "@/services/auth";
 import { Navigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
@@ -7,7 +7,7 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const fetchData = async () => {
-      const isAuthenticated = await getAuthStatus();
+      const isAuthenticated = await AuthService.isAuthenticated();
       if (isAuthenticated) setStatus("authenticated");
       else setStatus("unknown");
     };

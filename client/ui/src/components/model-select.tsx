@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon } from "lucide-react";
 
 import { InputGroupButton } from "@/components/ui/input-group";
@@ -16,40 +17,66 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { ModelProvider } from "@/lib/models";
 import { cn } from "@/lib/utils";
+import {
+  providerModelsQuery,
+  useModelProviders,
+  useProviderModels,
+} from "@/queries/model-provider";
+import { ModelData } from "@/types/model";
 
 export type ModelSelectProps = {
-  providers: ModelProvider[];
-  value: string;
-  onValueChange: (value: string) => void;
+  value: ModelData;
+  onValueChange: (value: ModelData) => void;
   disabled?: boolean;
   className?: string;
 };
 
 export function ModelSelect({
-  providers,
   value,
   onValueChange,
   disabled = false,
   className,
 }: ModelSelectProps) {
+  const queryClient = useQueryClient();
+  const { data: providers = [], isLoading: isLoadingProviders } =
+    useModelProviders();
+
   const currentProvider =
-    providers.find((provider) =>
-      provider.models.some((model) => model.id === value),
-    ) ?? providers[0];
-  const currentModel =
-    currentProvider?.models.find((model) => model.id === value) ??
-    currentProvider?.models[0];
+    providers.find((provider) => provider.id === value.provider) ??
+    providers[0];
+
+  const { data: models = [], isLoading: isLoadingModels } = useProviderModels(
+    currentProvider?.id,
+  );
+
+  const currentModel = models.find((model) => model === value.model);
 
   const providerItems = providers.map((provider) => ({
     label: provider.name,
-    value: provider.name,
+    value: provider.id,
   }));
-  const modelItems = (currentProvider?.models ?? []).map((model) => ({
-    label: model.name,
-    value: model.id,
+  const modelItems = models.map((model) => ({
+    label: model,
+    value: model,
   }));
+
+  const handleProviderChange = async (providerId: string | null) => {
+    if (!providerId) {
+      return;
+    }
+
+    const providerModels = await queryClient.ensureQueryData(
+      providerModelsQuery(providerId),
+    );
+
+    onValueChange({
+      provider: providerId,
+      model: providerModels[0] ?? "",
+    });
+  };
+
+  const triggerLabel = currentModel ?? "Select model";
 
   return (
     <Popover>
@@ -59,11 +86,11 @@ export function ModelSelect({
             type="button"
             size="sm"
             variant="outline"
-            aria-label={`Model: ${currentModel?.name ?? "Select model"}`}
+            aria-label={`Model: ${triggerLabel}`}
             disabled={disabled}
             className={cn("ml-auto", className)}
           >
-            {currentModel?.name ?? "Select model"}
+            {triggerLabel}
             <ChevronDownIcon />
           </InputGroupButton>
         }
@@ -75,19 +102,9 @@ export function ModelSelect({
           </span>
           <Select
             items={providerItems}
-            value={currentProvider?.name ?? null}
-            disabled={disabled}
-            onValueChange={(name) => {
-              if (!name) {
-                return;
-              }
-
-              const provider = providers.find((item) => item.name === name);
-              const firstModel = provider?.models[0];
-              if (firstModel) {
-                onValueChange(firstModel.id);
-              }
-            }}
+            value={currentProvider?.id ?? null}
+            disabled={disabled || isLoadingProviders}
+            onValueChange={handleProviderChange}
           >
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Select provider" />
@@ -110,20 +127,25 @@ export function ModelSelect({
           </span>
           <Select
             items={modelItems}
-            value={currentModel?.id ?? null}
+            value={currentModel ?? null}
             disabled={
-              disabled || !currentProvider || currentProvider.models.length === 0
+              disabled ||
+              !currentProvider ||
+              isLoadingModels ||
+              models.length === 0
             }
             onValueChange={(modelId) => {
-              if (modelId) {
-                onValueChange(modelId);
+              if (modelId && currentProvider) {
+                onValueChange({ provider: currentProvider.id, model: modelId });
               }
             }}
           >
             <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select model" />
+              <SelectValue
+                placeholder={isLoadingModels ? "Loading..." : "Select model"}
+              />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="w-md">
               <SelectGroup>
                 {modelItems.map((item) => (
                   <SelectItem key={item.value} value={item.value}>
