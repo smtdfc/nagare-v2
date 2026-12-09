@@ -2,6 +2,7 @@ import {
   AgentEndedMessage,
   AgentInvocationErrorMessage,
   AgentStartedMessage,
+  CronJobCreatedMessage,
   HumanApprovalRequestMessage,
   ReasoningMessage,
   ResponseFailedMessage,
@@ -22,7 +23,8 @@ export type MessageType =
   | "ToolCallResult"
   | "ToolPromote"
   | "ResponseFailed"
-  | "HumanApprovalRequest";
+  | "HumanApprovalRequest"
+  | "CronJobCreated";
 
 export type Role = "user" | "agent" | "system";
 
@@ -40,4 +42,5 @@ export type ConversationMessage = {
   | AgentInvocationErrorMessage
   | ResponseFailedMessage
   | HumanApprovalRequestMessage
+  | CronJobCreatedMessage
 );

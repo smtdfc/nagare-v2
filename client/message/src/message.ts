@@ -22,6 +22,22 @@ export interface AgentInvocationErrorMessage {
   error: string;
 }
 
+export interface CronJobTriggerMessage {
+  id: string;
+  invoke_id: string;
+  "type": MessageType;
+  prompt: string;
+}
+
+export interface CronJobCreatedMessage {
+  id: string;
+  invoke_id: string;
+  "type": MessageType;
+  name: string;
+  cron_expr: string;
+  next_run_time: string | null;
+}
+
 export interface HumanApprovalRequestMessage {
   id: string;
   invoke_id: string;

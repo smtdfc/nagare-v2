@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { ConversationMessage } from "@/types/conversation-message";
+import { ChatCronJobCreatedMessage } from "./chat-cronjob-created-message";
 import { ChatHILApprovalMessage } from "./chat-hil-approval-message";
 import { ChatReasoningMessage } from "./chat-reasoning-message";
 import { ChatToolTraceMessage } from "./chat-tool-trace-message";
@@ -21,6 +22,20 @@ export const ChatAgentMessage = memo(function ChatAgentMessage({
 
   if (isTextMessage(message)) {
     return <Markdown>{String(fields.content ?? "")}</Markdown>;
+  }
+
+  if (message.type === "CronJobCreated") {
+    return (
+      <ChatCronJobCreatedMessage
+        name={String(fields.name ?? "")}
+        cronExpr={String(fields.cron_expr ?? "")}
+        nextRunTime={
+          typeof fields.next_run_time === "string"
+            ? fields.next_run_time
+            : undefined
+        }
+      />
+    );
   }
 
   if (message.type === "HumanApprovalRequest") {
