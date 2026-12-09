@@ -94,6 +94,14 @@ export function put<Req, Res>(
   return request<Req, Res>("PUT", url, body, config);
 }
 
+export function patch<Req, Res>(
+  url: string,
+  body: Req,
+  config?: AxiosRequestConfig<Req>,
+): Promise<ApiResponse<Res>> {
+  return request<Req, Res>("PATCH", url, body, config);
+}
+
 export function del<Res>(
   url: string,
   config?: AxiosRequestConfig,

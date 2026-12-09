@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useMatch } from "@tanstack/react-router";
 import { Clock, Plug2, PlusIcon, Search, SettingsIcon } from "lucide-react";
 
 import {
@@ -21,6 +21,11 @@ import { ThemeToggle } from "./theme-toggle";
 import Logo from "./logo";
 
 export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
+  const cronJobMatch = useMatch({
+    from: "/(dashboard)/cronjobs",
+    shouldThrow: false,
+  });
+
   return (
     <Sidebar className="border-r-0" {...props}>
       <SidebarHeader>
@@ -50,7 +55,10 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton render={<Link to="/" />}>
+                <SidebarMenuButton
+                  isActive={Boolean(cronJobMatch)}
+                  render={<Link to="/cronjobs" />}
+                >
                   <Clock />
                   <span>Cronjob</span>
                 </SidebarMenuButton>
