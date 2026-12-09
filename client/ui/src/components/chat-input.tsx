@@ -45,6 +45,7 @@ export type ChatInputProps = {
   onValueChange: (value: string) => void;
   onSubmit?: (submission: ChatInputSubmission) => void;
   onCancel?: () => void;
+  onModelChange?: (modelData: ModelData) => void;
   modelData: ModelData;
   placeholder?: string;
   disabled?: boolean;
@@ -60,6 +61,7 @@ export function ChatInput({
   onValueChange,
   onSubmit,
   onCancel,
+  onModelChange,
   placeholder = "Ask me anything about your computer...",
   disabled = false,
   isStreaming = false,
@@ -130,7 +132,11 @@ export function ChatInput({
             </InputGroupButton>
             <ModelSelect
               value={currentModelData}
-              onValueChange={(v) => setCurrentModelData(v)}
+              disabled={disabled}
+              onValueChange={(v) => {
+                setCurrentModelData(v);
+                onModelChange?.(v);
+              }}
             />
             <DropdownMenu>
               <DropdownMenuTrigger

@@ -4,7 +4,7 @@ import { MessageScrollerProvider } from "@/components/ui/message-scroller";
 import { useConversation } from "@/hooks/use-conversation";
 import { getErrorMessage } from "@/lib/error";
 import { queryClient } from "@/lib/query-client";
-import { useSession } from "@/queries/session";
+import { sessionQuery, sessionsQuery, useSession } from "@/queries/session";
 import {
   ConversationStream,
   ConversationSubscription,
@@ -12,6 +12,7 @@ import {
 import { SessionService } from "@/services/session";
 import { ConversationMessage } from "@/types/conversation-message";
 import { ModelData } from "@/types/model";
+import type { Session } from "@nagare-app/dtos";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
@@ -27,6 +28,7 @@ function ChatComposer({
   modelData,
   onSubmit,
   onCancel,
+  onModelChange,
 }: {
   disabled: boolean;
   isStreaming: boolean;
@@ -34,6 +36,7 @@ function ChatComposer({
   modelData: ModelData;
   onSubmit: (data: ChatInputSubmission) => void;
   onCancel: () => void;
+  onModelChange: (modelData: ModelData) => void;
 }) {
   const [prompt, setPrompt] = useState("");
 
@@ -43,6 +46,7 @@ function ChatComposer({
       onValueChange={setPrompt}
       onSubmit={onSubmit}
       onCancel={onCancel}
+      onModelChange={onModelChange}
       disabled={disabled}
       isStreaming={isStreaming}
       isCancelling={isCancelling}
@@ -67,13 +71,60 @@ function RouteComponent() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
 
-  const sendText = async (text: string) => {
+  const applyModel = useCallback(
+    async (modelData: ModelData) => {
+      if (!modelData.model || !modelData.provider) return;
+
+      const current = queryClient.getQueryData<Session>(
+        sessionQuery(id).queryKey,
+      );
+      if (
+        current?.current_model === modelData.model &&
+        current?.current_provider_id === modelData.provider
+      ) {
+        return;
+      }
+
+      const updated = await SessionService.switchModel(
+        id,
+        modelData.provider,
+        modelData.model,
+      );
+      queryClient.setQueryData(sessionQuery(id).queryKey, updated);
+      queryClient.setQueryData<Session[]>(
+        sessionsQuery.queryKey,
+        (currentList = []) =>
+          currentList.map((item) =>
+            item.id === updated.id ? updated : item,
+          ),
+      );
+    },
+    [id],
+  );
+
+  const handleModelChange = useCallback(
+    (modelData: ModelData) => {
+      void applyModel(modelData).catch((error) => {
+        toast.add({
+          type: "error",
+          description: getErrorMessage(error),
+          priority: "high",
+        });
+      });
+    },
+    [applyModel],
+  );
+
+  const sendText = async (text: string, modelData?: ModelData) => {
     if (sending.current || isStreaming || text.trim().length === 0) return;
     sending.current = true;
     setIsSending(true);
     setIsStreaming(true);
     try {
       await stream.current?.ready;
+      if (modelData) {
+        await applyModel(modelData);
+      }
       const response = await SessionService.sendMessage(id, {
         text: text.trim(),
       });
@@ -93,7 +144,7 @@ function RouteComponent() {
   };
 
   const handleSubmit = (data: ChatInputSubmission) => {
-    void sendText(data.text);
+    void sendText(data.text, data.modelData);
   };
 
   const handleCancel = async () => {
@@ -154,6 +205,7 @@ function RouteComponent() {
       setIsSending(true);
       setIsStreaming(true);
       try {
+        await applyModel(pending.modelData);
         const response = await SessionService.sendMessage(id, {
           text: pending.text,
         });
@@ -179,7 +231,7 @@ function RouteComponent() {
         console.error("Failed to stop listening conversation", error);
       });
     };
-  }, [id, onStream]);
+  }, [id, onStream, applyModel]);
 
   useEffect(() => {
     setMessages([]);
@@ -226,6 +278,7 @@ function RouteComponent() {
             key={id}
             onSubmit={handleSubmit}
             onCancel={handleCancel}
+            onModelChange={handleModelChange}
             disabled={isSending || isStreaming}
             isStreaming={isStreaming && invokeID !== ""}
             isCancelling={isCancelling}

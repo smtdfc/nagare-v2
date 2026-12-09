@@ -1,4 +1,4 @@
-import { del, get, post } from "@/lib/axios";
+import { del, get, post, put } from "@/lib/axios";
 import {
   ApproveHILEndpoint,
   ApproveHILRequest,
@@ -22,6 +22,9 @@ import {
   SendMessageResponse,
   Session,
   SessionCreate,
+  SwitchModelEndpoint,
+  SwitchModelRequest,
+  SwitchModelResponse,
 } from "@nagare-app/dtos";
 import { ConversationMessage } from "@/types/conversation-message";
 
@@ -98,6 +101,19 @@ export class SessionService {
       );
 
       return resp.data;
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  static async switchModel(id: string, modelProvider: string, model: string) {
+    try {
+      const resp = await put<SwitchModelRequest, SwitchModelResponse>(
+        SwitchModelEndpoint.replace(":id", id),
+        { model, model_provider: modelProvider },
+      );
+
+      return resp.data.session as Session;
     } catch (err) {
       throw err;
     }
