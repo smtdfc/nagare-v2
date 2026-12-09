@@ -7,7 +7,7 @@ import (
 
 	"github.com/smtdfc/nagare/core/datastore/database/models"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
-	errors "github.com/smtdfc/nagare/core/errors"
+	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/sqlitedialect"
 	"github.com/uptrace/bun/driver/sqliteshim"
@@ -62,7 +62,7 @@ func RunMigration(db *bun.DB) error {
 // @Injectable
 func InitDatabase(paths *filesystem.DataPaths) (*bun.DB, error) {
 	if paths == nil || paths.MainDatabaseFile == "" {
-		return nil, errors.ErrDatabasePathEmpty
+		return nil, apperrors.ErrDatabasePathEmpty
 	}
 
 	dsn := url.URL{

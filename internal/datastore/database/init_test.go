@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
-	errors "github.com/smtdfc/nagare/core/errors"
+	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -179,7 +179,7 @@ func TestInitDatabase_RejectsEmptyPath(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, err := InitDatabase(tt.paths)
 
-			assert.ErrorIs(t, err, errors.ErrDatabasePathEmpty)
+			assert.ErrorIs(t, err, apperrors.ErrDatabasePathEmpty)
 			assert.Nil(t, db)
 		})
 	}
