@@ -1,12 +1,13 @@
-//! Tests for `proc::CoreStatus` serde shape and `proc::core_port`.
+//! Tests for `state::PreloadStatus` serde shape and `caller::get_core_port`.
 //!
-//! `is_core_running` is exercised via a real local HTTP server on 127.0.0.1
-//! to avoid the env-var override in `core_port` from leaking across tests.
+//! `is_core_proc_running` is exercised via a real local HTTP server on
+//! 127.0.0.1 to avoid the env-var override in `get_core_port` from leaking
+//! across tests.
 
 use std::io::Write;
 use std::sync::Mutex;
 
-use nagare_desktop_app_lib::proc::CoreStatus;
+use nagare_desktop_app_lib::state::PreloadStatus;
 
 /// Serializes the two `core_port` tests: they mutate the process-wide
 /// `NAGARE_PORT` env var, and Rust runs tests concurrently by default.
@@ -32,13 +33,15 @@ fn spawn_http(status: u16, body: &str) -> (u16, std::net::TcpListener) {
                 404 => "Not Found",
                 _ => "Status",
             };
-            let _ = stream.write_all(format!(
-                "HTTP/1.1 {} {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                status,
-                reason,
-                body.len()
-            )
-            .as_bytes());
+            let _ = stream.write_all(
+                format!(
+                    "HTTP/1.1 {} {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    status,
+                    reason,
+                    body.len()
+                )
+                .as_bytes(),
+            );
             let _ = stream.write_all(body.as_bytes());
         }
     });
@@ -47,21 +50,24 @@ fn spawn_http(status: u16, body: &str) -> (u16, std::net::TcpListener) {
 
 #[test]
 fn core_status_serializes_with_tag() {
-    let json = serde_json::to_string(&CoreStatus::Ready).unwrap();
+    let json = serde_json::to_string(&PreloadStatus::Ready).unwrap();
     assert_eq!(json, r#"{"state":"ready"}"#);
 
-    let json = serde_json::to_string(&CoreStatus::Error { message: "boom".into() }).unwrap();
+    let json = serde_json::to_string(&PreloadStatus::Error {
+        message: "boom".into(),
+    })
+    .unwrap();
     assert_eq!(json, r#"{"state":"error","message":"boom"}"#);
 }
 
 #[test]
 fn core_status_deserializes_with_tag() {
-    let s: CoreStatus = serde_json::from_str(r#"{"state":"waiting"}"#).unwrap();
-    assert!(matches!(s, CoreStatus::Waiting));
+    let s: PreloadStatus = serde_json::from_str(r#"{"state":"waiting"}"#).unwrap();
+    assert!(matches!(s, PreloadStatus::Waiting));
 
-    let s: CoreStatus = serde_json::from_str(r#"{"state":"error","message":"m"}"#).unwrap();
+    let s: PreloadStatus = serde_json::from_str(r#"{"state":"error","message":"m"}"#).unwrap();
     match s {
-        CoreStatus::Error { message } => assert_eq!(message, "m"),
+        PreloadStatus::Error { message } => assert_eq!(message, "m"),
         _ => panic!("expected Error"),
     }
 }
@@ -71,14 +77,14 @@ fn core_port_uses_default_when_unset() {
     let _g = ENV_MUTEX.lock().unwrap();
     // SAFETY: test process owns the env for its duration; mutex serializes.
     unsafe { std::env::remove_var("NAGARE_PORT") };
-    assert_eq!(nagare_desktop_app_lib::proc::core_port(), "9832");
+    assert_eq!(nagare_desktop_app_lib::caller::get_core_port(), "9832");
 }
 
 #[test]
 fn core_port_honors_env_override() {
     let _g = ENV_MUTEX.lock().unwrap();
     unsafe { std::env::set_var("NAGARE_PORT", "12345") };
-    assert_eq!(nagare_desktop_app_lib::proc::core_port(), "12345");
+    assert_eq!(nagare_desktop_app_lib::caller::get_core_port(), "12345");
 }
 
 #[test]
@@ -98,13 +104,16 @@ fn is_core_running_returns_true_when_health_ok() {
     // for up to ~2s.
     let mut attempts = 0;
     while attempts < 10 {
-        if rt.block_on(nagare_desktop_app_lib::proc::is_core_running()) {
+        if rt.block_on(nagare_desktop_app_lib::caller::is_core_proc_running()) {
             break;
         }
         attempts += 1;
         std::thread::sleep(std::time::Duration::from_millis(200));
     }
-    assert!(attempts < 10, "is_core_running never returned true within 2s");
+    assert!(
+        attempts < 10,
+        "is_core_proc_running never returned true within 2s"
+    );
 }
 
 #[test]
@@ -119,5 +128,5 @@ fn is_core_running_returns_false_on_unreachable() {
         .build()
         .unwrap();
     // Connection refused resolves in <800ms; no retry needed.
-    assert!(!rt.block_on(nagare_desktop_app_lib::proc::is_core_running()));
+    assert!(!rt.block_on(nagare_desktop_app_lib::caller::is_core_proc_running()));
 }

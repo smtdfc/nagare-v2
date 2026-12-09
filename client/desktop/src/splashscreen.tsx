@@ -13,10 +13,10 @@ type CoreStatus =
   | { state: "error"; message: string };
 
 const STATUS_LABELS: Record<Exclude<CoreStatus["state"], "error">, string> = {
-  checking: "Checking Nagare Core...",
-  starting: "Starting Nagare Core...",
-  waiting: "Waiting for Nagare Core...",
-  ready: "Nagare Core is ready",
+  checking: "Checking...",
+  starting: "Starting...",
+  waiting: "Waiting...",
+  ready: "Ready",
 };
 
 function SplashScreen() {
@@ -25,7 +25,7 @@ function SplashScreen() {
   useEffect(() => {
     let active = true;
 
-    invoke<CoreStatus>("get_core_status")
+    invoke<CoreStatus>("get_preload_status")
       .then((initial) => {
         if (active) {
           setStatus(initial);
@@ -33,7 +33,7 @@ function SplashScreen() {
       })
       .catch(() => {});
 
-    const unlistenPromise = listen<CoreStatus>("core-status", (event) => {
+    const unlistenPromise = listen<CoreStatus>("spawn-core-status", (event) => {
       if (active) {
         setStatus(event.payload);
       }
@@ -47,7 +47,7 @@ function SplashScreen() {
 
   const handleRetry = () => {
     setStatus({ state: "starting" });
-    void invoke("retry_start_core");
+    void invoke("retry_preload");
   };
 
   const handleQuit = () => {
@@ -129,7 +129,7 @@ function SplashScreen() {
             </div>
           </div>
           <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
-            <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-[#16A34A] to-[#07C983]" />
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-linear-to-r from-[#16A34A] to-[#07C983]" />
           </div>
         </div>
       )}

@@ -12,17 +12,18 @@ import (
 )
 
 type fakeTool struct {
-	name     string
-	execOut  string
-	execErr  error
-	calls    int
-	lastArgs string
+	name       string
+	execOut    string
+	execErr    error
+	calls      int
+	lastArgs   string
+	categories []base.ToolCategory
 }
 
 func (f *fakeTool) GetName() string                    { return f.name }
 func (f *fakeTool) GetDescription() string             { return "desc" }
 func (f *fakeTool) GetArgSchema() string               { return `{}` }
-func (f *fakeTool) GetCategories() []base.ToolCategory { return nil }
+func (f *fakeTool) GetCategories() []base.ToolCategory { return f.categories }
 func (f *fakeTool) Execute(_ context.Context, args string) (string, error) {
 	f.calls++
 	f.lastArgs = args
@@ -73,6 +74,42 @@ func TestRegistry_EmptyListIsNonNil(t *testing.T) {
 
 	assert.NotNil(t, list)
 	assert.Empty(t, list)
+}
+
+func TestRegistry_GetAvailableToolsMergesPromoted(t *testing.T) {
+	registry := NewToolRegistry()
+	registry.Register(&fakeTool{name: "get_os_info", categories: []base.ToolCategory{base.System}}, false)
+	registry.Register(&fakeTool{name: "read_file", categories: []base.ToolCategory{base.FileSystem}}, true)
+	registry.Register(&fakeTool{name: "run_command", categories: []base.ToolCategory{base.Shell}}, true)
+
+	names := func(list []base.ITool[any, any]) []string {
+		result := make([]string, 0, len(list))
+		for _, item := range list {
+			result = append(result, item.GetName())
+		}
+		return result
+	}
+
+	assert.Equal(t, []string{"get_os_info"}, names(registry.GetAvailableTools(nil)))
+	assert.Equal(t, []string{"get_os_info", "read_file"}, names(registry.GetAvailableTools([]string{"read_file", "read_file"})))
+	assert.Equal(t, []string{"get_os_info", "run_command"}, names(registry.GetAvailableTools([]string{"run_command"})))
+}
+
+func TestRegistry_SearchByCategory(t *testing.T) {
+	registry := NewToolRegistry()
+	registry.Register(&fakeTool{name: "get_os_info", categories: []base.ToolCategory{base.System}}, false)
+	registry.Register(&fakeTool{name: "read_file", categories: []base.ToolCategory{base.FileSystem}}, true)
+	registry.Register(&fakeTool{name: "run_command", categories: []base.ToolCategory{base.Shell}}, true)
+
+	matches := registry.Search([]string{"filesystem"})
+	require.Len(t, matches, 1)
+	assert.Equal(t, "read_file", matches[0].Name)
+	assert.Equal(t, []string{base.FileSystem}, matches[0].Categories)
+
+	all := registry.Search(nil)
+	require.Len(t, all, 2, "default and already promoted tools are not search results")
+	assert.Equal(t, "read_file", all[0].Name)
+	assert.Equal(t, "run_command", all[1].Name)
 }
 
 func TestManager_GetRegistry(t *testing.T) {

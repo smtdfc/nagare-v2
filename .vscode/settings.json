@@ -1,11 +1,14 @@
 {
     "cSpell.words": [
+        "APPDIR",
         "apperrors",
+        "appimage",
         "dtos",
         "eventbus",
         "fiberlogger",
         "fiberrecover",
         "gofiber",
+        "httptransport",
         "internaleventbus",
         "invopop",
         "jsonschema",
@@ -26,6 +29,7 @@
         "stdhttp",
         "stretchr",
         "tauri",
+        "unlisten",
         "uptrace",
         "VARCHAR"
     ]

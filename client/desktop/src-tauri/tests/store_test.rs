@@ -35,27 +35,51 @@ fn run_scenario(name: &str) {
 }
 
 #[test]
-fn kv_set_then_get_round_trip() { run_scenario("kv_set_then_get_round_trip"); }
+fn kv_set_then_get_round_trip() {
+    run_scenario("kv_set_then_get_round_trip");
+}
 #[test]
-fn kv_get_missing_returns_none() { run_scenario("kv_get_missing_returns_none"); }
+fn kv_get_missing_returns_none() {
+    run_scenario("kv_get_missing_returns_none");
+}
 #[test]
-fn kv_remove_and_contains() { run_scenario("kv_remove_and_contains"); }
+fn kv_remove_and_contains() {
+    run_scenario("kv_remove_and_contains");
+}
 #[test]
-fn kv_keys_and_clear() { run_scenario("kv_keys_and_clear"); }
+fn kv_keys_and_clear() {
+    run_scenario("kv_keys_and_clear");
+}
 #[test]
-fn kv_get_or_returns_default_when_missing() { run_scenario("kv_get_or_returns_default_when_missing"); }
+fn kv_get_or_returns_default_when_missing() {
+    run_scenario("kv_get_or_returns_default_when_missing");
+}
 
 #[test]
-fn profile_create_then_list() { run_scenario("profile_create_then_list"); }
+fn profile_create_then_list() {
+    run_scenario("profile_create_then_list");
+}
 #[test]
-fn profile_create_sets_first_as_current_when_missing() { run_scenario("profile_create_sets_first_as_current_when_missing"); }
+fn profile_create_sets_first_as_current_when_missing() {
+    run_scenario("profile_create_sets_first_as_current_when_missing");
+}
 #[test]
-fn profile_set_current_to_existing_then_switch() { run_scenario("profile_set_current_to_existing_then_switch"); }
+fn profile_set_current_to_existing_then_switch() {
+    run_scenario("profile_set_current_to_existing_then_switch");
+}
 #[test]
-fn profile_delete_current_falls_back_to_first_remaining() { run_scenario("profile_delete_current_falls_back_to_first_remaining"); }
+fn profile_delete_current_falls_back_to_first_remaining() {
+    run_scenario("profile_delete_current_falls_back_to_first_remaining");
+}
 #[test]
-fn profile_delete_last_current_becomes_none() { run_scenario("profile_delete_last_current_becomes_none"); }
+fn profile_delete_last_current_becomes_none() {
+    run_scenario("profile_delete_last_current_becomes_none");
+}
 #[test]
-fn profile_delete_missing_is_noop() { run_scenario("profile_delete_missing_is_noop"); }
+fn profile_delete_missing_is_noop() {
+    run_scenario("profile_delete_missing_is_noop");
+}
 #[test]
-fn profile_persistence_across_instances() { run_scenario("profile_persistence_across_instances"); }
+fn profile_persistence_across_instances() {
+    run_scenario("profile_persistence_across_instances");
+}

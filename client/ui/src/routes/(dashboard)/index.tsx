@@ -1,10 +1,13 @@
 import { useRef, useState } from "react";
 
-import { ChatInput } from "@/components/chat-input";
-import { createFileRoute } from "@tanstack/react-router";
+import { ChatInput, ChatInputSubmission } from "@/components/chat-input";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import SuggestionPrompt from "@/components/suggestion-prompt";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { modelProviders } from "@/lib/models";
+import { SessionService } from "@/services/session";
+import { sessionQuery, sessionsQuery } from "@/queries/session";
+import { queryClient } from "@/lib/query-client";
+import { Session } from "@nagare-app/dtos";
 
 export const Route = createFileRoute("/(dashboard)/")({
   component: Home,
@@ -12,7 +15,38 @@ export const Route = createFileRoute("/(dashboard)/")({
 
 function Home() {
   const [prompt, setPrompt] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const submitting = useRef(false);
+  const navigate = useNavigate();
+  const handleSubmit = async (data: ChatInputSubmission) => {
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
+    try {
+      const session = await SessionService.createSession({
+        title: data.text,
+        current_model: data.modelData.model,
+        current_provider_id: data.modelData.provider,
+      });
+
+      queryClient.setQueryData(sessionQuery(session.id).queryKey, session);
+      queryClient.setQueryData<Session[]>(
+        sessionsQuery.queryKey,
+        (current = []) =>
+          current.some((item) => item.id === session.id)
+            ? current
+            : [...current, session],
+      );
+      void queryClient.invalidateQueries({ queryKey: sessionsQuery.queryKey });
+      queryClient.setQueryData(["conversation", session.id], data);
+      await navigate({ to: "/conversation/$id", params: { id: session.id } });
+    } catch (error) {
+      submitting.current = false;
+      setIsSubmitting(false);
+      throw error;
+    }
+  };
 
   return (
     <main className="relative flex min-h-svh items-center justify-center overflow-hidden px-6 py-16">
@@ -43,8 +77,10 @@ function Home() {
           <ChatInput
             ref={inputRef}
             value={prompt}
+            onSubmit={handleSubmit}
             onValueChange={setPrompt}
-            providers={modelProviders}
+            disabled={isSubmitting}
+            modelData={{ model: "", provider: "" }}
           />
         </div>
       </div>

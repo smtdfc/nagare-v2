@@ -78,8 +78,14 @@ fn kv_keys_and_clear() {
 
         KvStorage::clear().unwrap();
         let after = KvStorage::keys().unwrap();
-        assert!(!after.iter().any(|k| k == "a"), "a must be gone after clear");
-        assert!(!after.iter().any(|k| k == "b"), "b must be gone after clear");
+        assert!(
+            !after.iter().any(|k| k == "a"),
+            "a must be gone after clear"
+        );
+        assert!(
+            !after.iter().any(|k| k == "b"),
+            "b must be gone after clear"
+        );
     });
 }
 
@@ -106,7 +112,10 @@ fn profile_create_then_list() {
         assert_ne!(Profile::default().id, p.id, "id is random v4");
 
         let list = ProfileManager::list().unwrap();
-        let mine = list.iter().find(|q| q.id == p.id).expect("created profile must be listed");
+        let mine = list
+            .iter()
+            .find(|q| q.id == p.id)
+            .expect("created profile must be listed");
         assert_eq!(mine.base_url, "http://localhost");
         assert_eq!(mine.token, "tok");
     });
@@ -127,7 +136,10 @@ fn profile_create_sets_first_as_current_when_missing() {
 
         ProfileManager::create("u2".into(), "t2".into()).unwrap();
         let current = ProfileManager::current().unwrap();
-        assert!(current.is_some(), "current must still be set after a second create");
+        assert!(
+            current.is_some(),
+            "current must still be set after a second create"
+        );
     });
 }
 
@@ -167,7 +179,10 @@ fn profile_delete_current_falls_back_to_first_remaining() {
                 // still contain it; None is only valid if the statics had
                 // an unrelated profile at process start.
                 let list = ProfileManager::list().unwrap();
-                assert!(list.iter().any(|p| p.id == a.id), "profile a must still be listed");
+                assert!(
+                    list.iter().any(|p| p.id == a.id),
+                    "profile a must still be listed"
+                );
             }
         }
     });
@@ -181,13 +196,19 @@ fn profile_delete_last_current_becomes_none() {
 
         // The profile we just created must be gone.
         let list = ProfileManager::list().unwrap();
-        assert!(!list.iter().any(|p| p.id == a.id), "deleted profile must not be listed");
+        assert!(
+            !list.iter().any(|p| p.id == a.id),
+            "deleted profile must not be listed"
+        );
 
         // `current` may still point at another profile (when statics had one
         // at process start) or be None (when we created the only profile).
         let cur = ProfileManager::current().unwrap();
         if let Some(p) = cur {
-            assert!(list.iter().any(|q| q.id == p.id), "current must reference a listed profile");
+            assert!(
+                list.iter().any(|q| q.id == p.id),
+                "current must reference a listed profile"
+            );
         }
     });
 }

@@ -1,12 +1,19 @@
 go 1.27.4
 
 use (
+	./cli
 	./internal
 	./pkgs/dtos
 	./pkgs/eventbus
+	./pkgs/helpers
+	./pkgs/ipc
 	./pkgs/jwt
 	./pkgs/keypair
 	./pkgs/logger
 	./pkgs/message
+	./pkgs/network
+	./pkgs/paths
 	./pkgs/queue
+	./pkgs/security
+	./pkgs/system
 )
