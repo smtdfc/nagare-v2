@@ -36,7 +36,14 @@ func newTestSessionService(t *testing.T) (*SessionService, *bun.DB) {
 		logger.NewLogger(),
 		repositories.NewModelProviderRepository(db),
 	)
-	manager := conversation.NewSessionManager(logger.NewLogger(), repo, providerMgr)
+	manager := conversation.NewSessionManager(
+		logger.NewLogger(),
+		repo,
+		repositories.NewMessageRepository(db),
+		repositories.NewPluginRepository(db),
+		providerMgr,
+		nil,
+	)
 	conversationMgr := conversation.NewConversationManager(
 		logger.NewLogger(),
 		repositories.NewMessageRepository(db),
@@ -54,7 +61,7 @@ func newTestSessionService(t *testing.T) (*SessionService, *bun.DB) {
 
 func TestNewSessionService(t *testing.T) {
 	mapper := mappers.NewSessionMapper()
-	manager := conversation.NewSessionManager(logger.NewLogger(), nil, nil)
+	manager := conversation.NewSessionManager(logger.NewLogger(), nil, nil, nil, nil, nil)
 	service := NewSessionService(mapper, manager, nil, eventbus.ProvideEventBus(), nil, nil)
 
 	require.NotNil(t, service)

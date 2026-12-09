@@ -13,6 +13,7 @@ type RouteInitializer struct {
 	sessionController       *controllers.SessionController
 	settingController       *controllers.SettingController
 	authController          *controllers.AuthController
+	pluginController        *controllers.PluginController
 }
 
 func (r *RouteInitializer) Init(app *fiber.App, authMiddleware *middlewares.AuthMiddleware) {
@@ -42,6 +43,15 @@ func (r *RouteInitializer) Init(app *fiber.App, authMiddleware *middlewares.Auth
 	utils.RegisterRoute(app, rest.UpdateConversationSettingsMethod, rest.UpdateConversationSettingsEndpoint, authMiddleware.Handle, r.settingController.UpdateGeneral)
 
 	utils.RegisterRoute(app, rest.VerifyAuthMethod, rest.VerifyAuthEndpoint, r.authController.Verify)
+
+	utils.RegisterRoute(app, rest.ListPluginsMethod, rest.ListPluginsEndpoint, authMiddleware.Handle, r.pluginController.List)
+	utils.RegisterRoute(app, rest.InstallPluginMethod, rest.InstallPluginEndpoint, authMiddleware.Handle, r.pluginController.Install)
+	utils.RegisterRoute(app, rest.InstallLocalPluginMethod, rest.InstallLocalPluginEndpoint, authMiddleware.Handle, r.pluginController.InstallLocal)
+	utils.RegisterRoute(app, rest.UpdatePluginMethod, rest.UpdatePluginEndpoint, authMiddleware.Handle, r.pluginController.Update)
+	utils.RegisterRoute(app, rest.UninstallPluginMethod, rest.UninstallPluginEndpoint, authMiddleware.Handle, r.pluginController.Uninstall)
+	utils.RegisterRoute(app, rest.ActivatePluginMethod, rest.ActivatePluginEndpoint, authMiddleware.Handle, r.pluginController.Activate)
+	utils.RegisterRoute(app, rest.DeactivatePluginMethod, rest.DeactivatePluginEndpoint, authMiddleware.Handle, r.pluginController.Deactivate)
+	utils.RegisterRoute(app, rest.GetPluginStatusMethod, rest.GetPluginStatusEndpoint, authMiddleware.Handle, r.pluginController.Status)
 }
 
 // @Injectable
@@ -50,11 +60,13 @@ func NewRouterInitializer(
 	sessionController *controllers.SessionController,
 	settingController *controllers.SettingController,
 	authController *controllers.AuthController,
+	pluginController *controllers.PluginController,
 ) *RouteInitializer {
 	return &RouteInitializer{
 		modelProviderController: modelProviderController,
 		sessionController:       sessionController,
 		settingController:       settingController,
 		authController:          authController,
+		pluginController:        pluginController,
 	}
 }

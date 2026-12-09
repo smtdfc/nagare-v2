@@ -38,7 +38,14 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	service := services.NewModelProviderService(mappers.NewModelProviderMapper(), manager)
 	controller := controllers.NewModelProviderController(service)
 	sessionRepo := repositories.NewSessionRepository(db)
-	sessionMgr := conversation.NewSessionManager(logger.NewLogger(), sessionRepo, manager)
+	sessionMgr := conversation.NewSessionManager(
+		logger.NewLogger(),
+		sessionRepo,
+		repositories.NewMessageRepository(db),
+		repositories.NewPluginRepository(db),
+		manager,
+		nil,
+	)
 	conversationMgr := conversation.NewConversationManager(
 		logger.NewLogger(),
 		repositories.NewMessageRepository(db),
@@ -54,7 +61,7 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	settingController := controllers.NewSettingController(settingService)
 	app := fiber.New()
 
-	initializer := NewRouterInitializer(controller, sessionController, settingController, controllers.NewAuthController(nil))
+	initializer := NewRouterInitializer(controller, sessionController, settingController, controllers.NewAuthController(nil), controllers.NewPluginController(nil, logger.NewLogger()))
 	require.NotNil(t, initializer)
 	initializer.Init(app, nil)
 

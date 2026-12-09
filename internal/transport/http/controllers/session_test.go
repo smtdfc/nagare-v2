@@ -39,7 +39,14 @@ func newTestSessionController(t *testing.T) (*SessionController, *bun.DB) {
 		logger.NewLogger(),
 		repositories.NewModelProviderRepository(db),
 	)
-	manager := conversation.NewSessionManager(logger.NewLogger(), repo, providerMgr)
+	manager := conversation.NewSessionManager(
+		logger.NewLogger(),
+		repo,
+		repositories.NewMessageRepository(db),
+		repositories.NewPluginRepository(db),
+		providerMgr,
+		nil,
+	)
 	conversationMgr := conversation.NewConversationManager(
 		logger.NewLogger(),
 		repositories.NewMessageRepository(db),
