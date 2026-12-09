@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/smtdfc/nagare/core/cronjob"
+	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/pkgs/dtos/rest"
 )
@@ -20,6 +21,19 @@ func (s *CronJobService) List(ctx context.Context, sessionID string) (*rest.List
 	}
 
 	return &rest.ListCronJobsResponse{CronJobs: s.mapper.ToDtoList(jobs)}, nil
+}
+
+func (s *CronJobService) UpdateStatus(ctx context.Context, request *rest.UpdateCronJobStatusRequest) (*rest.UpdateCronJobStatusResponse, error) {
+	if request == nil || request.ID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	job, err := s.cronJobMgr.SetActive(ctx, request.ID, request.IsActive)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.UpdateCronJobStatusResponse{CronJob: s.mapper.ToDto(job)}, nil
 }
 
 func (s *CronJobService) Delete(ctx context.Context, id string) error {

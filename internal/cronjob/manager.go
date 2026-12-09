@@ -90,6 +90,50 @@ func (m *Manager) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
+func (m *Manager) SetActive(ctx context.Context, id string, active bool) (*domains.CronJob, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	job, err := m.cronJobRepo.GetByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, repositories.ErrNotFound) {
+			return nil, apperrors.ErrCronJobNotFound
+		}
+		m.logError("get cronjob failed", "err", err, "cronjob_id", id)
+		return nil, apperrors.ErrUpdateCronJobFailed
+	}
+
+	if job.IsActive == active {
+		return job, nil
+	}
+
+	if active {
+		schedule, err := cronParser.Parse(job.CronExpr)
+		if err != nil {
+			m.logError("parse cron expression failed", "err", err, "cron_expr", job.CronExpr)
+			return nil, apperrors.ErrCronJobExpressionInvalid
+		}
+
+		nextRun := schedule.Next(time.Now())
+		job.NextRunTime = &nextRun
+	} else {
+		job.NextRunTime = nil
+	}
+	job.IsActive = active
+
+	if err := m.cronJobRepo.Update(ctx, job); err != nil {
+		if errors.Is(err, repositories.ErrNotFound) {
+			return nil, apperrors.ErrCronJobNotFound
+		}
+		m.logError("update cronjob status failed", "err", err, "cronjob_id", id)
+		return nil, apperrors.ErrUpdateCronJobFailed
+	}
+
+	return job, nil
+}
+
 func (m *Manager) Due(ctx context.Context, at time.Time) ([]*domains.CronJob, error) {
 	jobs, err := m.cronJobRepo.ListDue(ctx, at)
 	if err != nil {

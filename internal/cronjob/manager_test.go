@@ -91,6 +91,47 @@ func TestCronJobManager_ListAndDelete(t *testing.T) {
 	assert.Equal(t, apperrors.ErrCronJobNotFound, manager.Delete(ctx, job.ID))
 }
 
+func TestCronJobManager_SetActive(t *testing.T) {
+	manager, sessions := newCronJobTestManager(t)
+	ctx := context.Background()
+	session := newCronJobTestSession(t, sessions)
+
+	job, err := manager.Create(ctx, session.ID, "Hourly", "Ping", "0 * * * *")
+	require.NoError(t, err)
+
+	paused, err := manager.SetActive(ctx, job.ID, false)
+	require.NoError(t, err)
+	assert.False(t, paused.IsActive)
+	assert.Equal(t, domains.CronJobStatusPaused, paused.Status())
+	assert.Nil(t, paused.NextRunTime)
+
+	due, err := manager.Due(ctx, time.Now().Add(2*time.Hour))
+	require.NoError(t, err)
+	assert.Empty(t, due)
+
+	resumed, err := manager.SetActive(ctx, job.ID, true)
+	require.NoError(t, err)
+	assert.True(t, resumed.IsActive)
+	assert.Equal(t, domains.CronJobStatusScheduled, resumed.Status())
+	require.NotNil(t, resumed.NextRunTime)
+	assert.True(t, resumed.NextRunTime.After(time.Now()))
+
+	due, err = manager.Due(ctx, time.Now().Add(2*time.Hour))
+	require.NoError(t, err)
+	require.Len(t, due, 1)
+	assert.Equal(t, job.ID, due[0].ID)
+}
+
+func TestCronJobManager_SetActiveRejectsUnknownJob(t *testing.T) {
+	manager, _ := newCronJobTestManager(t)
+
+	_, err := manager.SetActive(context.Background(), "", true)
+	assert.Equal(t, apperrors.ErrBadRequest, err)
+
+	_, err = manager.SetActive(context.Background(), "missing", true)
+	assert.Equal(t, apperrors.ErrCronJobNotFound, err)
+}
+
 func TestCronJobManager_Advance(t *testing.T) {
 	manager, sessions := newCronJobTestManager(t)
 	ctx := context.Background()

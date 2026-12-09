@@ -23,6 +23,21 @@ type ListCronJobsResponse struct {
 	CronJobs []*CronJob `json:"cronjobs"`
 }
 
+// Update a cronjob status
+const (
+	UpdateCronJobStatusEndpoint = "/api/v1/cronjobs/:id/status"
+	UpdateCronJobStatusMethod   = PATCH
+)
+
+type UpdateCronJobStatusRequest struct {
+	ID       string `json:"-"`
+	IsActive bool   `json:"is_active"`
+}
+
+type UpdateCronJobStatusResponse struct {
+	CronJob *CronJob `json:"cronjob"`
+}
+
 // Delete a cronjob
 const (
 	DeleteCronJobEndpoint = "/api/v1/cronjobs/:id"
