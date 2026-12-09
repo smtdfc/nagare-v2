@@ -72,6 +72,14 @@ func TestOpenAIAdapter_toProviderMessage(t *testing.T) {
 		assert.Equal(t, `{"q":"x"}`, out.OfFunctionCall.Arguments)
 	})
 
+	t.Run("cronjob trigger becomes user input message", func(t *testing.T) {
+		out := adp.toProviderMessage(message.NewCronJobTriggerMessage("run the report"))
+		require.NotNil(t, out.OfInputMessage)
+		assert.Equal(t, "user", out.OfInputMessage.Role)
+		require.Len(t, out.OfInputMessage.Content, 1)
+		assert.Equal(t, "run the report", out.OfInputMessage.Content[0].OfInputText.Text)
+	})
+
 	t.Run("unsupported message becomes empty item", func(t *testing.T) {
 		out := adp.toProviderMessage(message.NewAgentStartedMessage())
 		assert.Equal(t, responses.ResponseInputItemUnionParam{}, out)

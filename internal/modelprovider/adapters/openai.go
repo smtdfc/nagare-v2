@@ -39,32 +39,31 @@ func (o *OpenAIAdapter) GetModels(ctx context.Context) ([]string, error) {
 	return result, nil
 }
 
-func (o *OpenAIAdapter) toProviderMessage(msg message.Message) responses.ResponseInputItemUnionParam {
-	switch t := msg.(type) {
-	case *message.TextMessage:
-		item := &responses.ResponseInputItemMessageParam{
+func inputTextItem(role, text string) responses.ResponseInputItemUnionParam {
+	return responses.ResponseInputItemUnionParam{
+		OfInputMessage: &responses.ResponseInputItemMessageParam{
 			Type: "message",
+			Role: role,
 			Content: responses.ResponseInputMessageContentListParam{
 				responses.ResponseInputContentUnionParam{
 					OfInputText: &responses.ResponseInputTextParam{
-						Text: t.Content,
+						Text: text,
 					},
 				},
 			},
-		}
+		},
+	}
+}
 
+func (o *OpenAIAdapter) toProviderMessage(msg message.Message) responses.ResponseInputItemUnionParam {
+	switch t := msg.(type) {
+	case *message.TextMessage:
 		switch t.Role {
 		case message.User:
-			item.Role = "user"
-			return responses.ResponseInputItemUnionParam{
-				OfInputMessage: item,
-			}
+			return inputTextItem("user", t.Content)
 
 		case message.System:
-			item.Role = "system"
-			return responses.ResponseInputItemUnionParam{
-				OfInputMessage: item,
-			}
+			return inputTextItem("system", t.Content)
 		case message.Agent:
 			return responses.ResponseInputItemUnionParam{
 				OfOutputMessage: &responses.ResponseOutputMessageParam{
@@ -78,6 +77,9 @@ func (o *OpenAIAdapter) toProviderMessage(msg message.Message) responses.Respons
 				},
 			}
 		}
+
+	case *message.CronJobTriggerMessage:
+		return inputTextItem("user", t.Prompt)
 
 	case *message.ToolCallMessage:
 		return responses.ResponseInputItemUnionParam{
