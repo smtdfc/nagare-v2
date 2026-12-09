@@ -33,14 +33,14 @@ func newTestSettingManager(t *testing.T) (*SettingManager, *bun.DB, *repositorie
 func TestSettingManager_GetEmptySettings(t *testing.T) {
 	manager, _, _ := newTestSettingManager(t)
 
-	got, err := manager.GetGeneralSetting(context.Background())
+	got, err := manager.GetConversationSetting(context.Background())
 
 	require.NoError(t, err)
-	assert.Equal(t, &domains.GeneralSetting{}, got)
+	assert.Equal(t, &domains.ConversationSetting{}, got)
 	assert.Nil(t, got.MaxOutputToken)
 }
 
-func TestSettingManager_UpdateGeneralSettings_PartialPatch(t *testing.T) {
+func TestSettingManager_UpdateConversationSettings_PartialPatch(t *testing.T) {
 	manager, db, repo := newTestSettingManager(t)
 	ctx := context.Background()
 	provider := &domains.ModelProvider{Name: "OpenAI", BaseURL: "https://api.openai.com/v1", Compatible: domains.OpenAI}
@@ -53,11 +53,11 @@ func TestSettingManager_UpdateGeneralSettings_PartialPatch(t *testing.T) {
 		keySummaryModel:             "gpt-4o-mini",
 		keySummaryModelProvider:     provider.ID,
 	}
-	require.NoError(t, repo.Update(ctx, generalSettingScope, initial))
+	require.NoError(t, repo.Update(ctx, conversationSettingScope, initial))
 	maxTokens := 8192
 	newModel := "gpt-4.1"
 
-	got, err := manager.UpdateGeneralSetting(ctx, &domains.GeneralSettingUpdate{
+	got, err := manager.UpdateConversationSetting(ctx, &domains.ConversationSettingUpdate{
 		DefaultChatModel: &newModel,
 		MaxOutputToken:   &maxTokens,
 	})
@@ -76,7 +76,7 @@ func TestSettingManager_UpdateValidatesProvider(t *testing.T) {
 	missingProvider := "missing-provider"
 	model := "gpt-4"
 
-	got, err := manager.UpdateGeneralSetting(context.Background(), &domains.GeneralSettingUpdate{
+	got, err := manager.UpdateConversationSetting(context.Background(), &domains.ConversationSettingUpdate{
 		DefaultChatModel:         &model,
 		DefaultChatModelProvider: &missingProvider,
 	})
@@ -87,11 +87,11 @@ func TestSettingManager_UpdateValidatesProvider(t *testing.T) {
 
 func TestSettingManager_GetInvalidMaxOutputToken(t *testing.T) {
 	manager, _, repo := newTestSettingManager(t)
-	require.NoError(t, repo.Update(context.Background(), generalSettingScope, map[string]string{
+	require.NoError(t, repo.Update(context.Background(), conversationSettingScope, map[string]string{
 		keyMaxOutputToken: "not-an-int",
 	}))
 
-	got, err := manager.GetGeneralSetting(context.Background())
+	got, err := manager.GetConversationSetting(context.Background())
 
 	assert.Nil(t, got)
 	assert.Equal(t, apperrors.ErrGetSettingsFailed, err)
@@ -100,20 +100,20 @@ func TestSettingManager_GetInvalidMaxOutputToken(t *testing.T) {
 func TestSettingManager_EmptyPatch(t *testing.T) {
 	manager, _, _ := newTestSettingManager(t)
 
-	got, err := manager.UpdateGeneralSetting(context.Background(), &domains.GeneralSettingUpdate{})
+	got, err := manager.UpdateConversationSetting(context.Background(), &domains.ConversationSettingUpdate{})
 
 	require.NoError(t, err)
-	assert.Equal(t, &domains.GeneralSetting{}, got)
+	assert.Equal(t, &domains.ConversationSetting{}, got)
 }
 
 func TestSettingManager_ClosedDatabaseMapsErrors(t *testing.T) {
 	manager, db, _ := newTestSettingManager(t)
 	require.NoError(t, db.Close())
 
-	_, err := manager.GetGeneralSetting(context.Background())
+	_, err := manager.GetConversationSetting(context.Background())
 	assert.Equal(t, apperrors.ErrGetSettingsFailed, err)
 
 	value := "gpt-4"
-	_, err = manager.UpdateGeneralSetting(context.Background(), &domains.GeneralSettingUpdate{DefaultChatModel: &value})
+	_, err = manager.UpdateConversationSetting(context.Background(), &domains.ConversationSettingUpdate{DefaultChatModel: &value})
 	assert.Equal(t, apperrors.ErrUpdateSettingsFailed, err)
 }

@@ -11,7 +11,7 @@ import (
 	"github.com/smtdfc/nagare/pkgs/logger"
 )
 
-const generalSettingScope = "general_setting"
+const conversationSettingScope = "conversation_setting"
 
 const (
 	keyDefaultChatModel         = "default_chat_model"
@@ -21,7 +21,7 @@ const (
 	keySummaryModelProvider     = "summary_model_provider"
 )
 
-var generalSettingKeys = []string{
+var conversationSettingKeys = []string{
 	keyDefaultChatModel,
 	keyDefaultChatModelProvider,
 	keyMaxOutputToken,
@@ -42,14 +42,14 @@ func (m *SettingManager) logError(message string, args ...any) {
 	m.logger.Error(message, args...)
 }
 
-func (m *SettingManager) GetGeneralSetting(ctx context.Context) (*domains.GeneralSetting, error) {
-	values, err := m.kvRepo.Get(ctx, generalSettingScope, generalSettingKeys)
+func (m *SettingManager) GetConversationSetting(ctx context.Context) (*domains.ConversationSetting, error) {
+	values, err := m.kvRepo.Get(ctx, conversationSettingScope, conversationSettingKeys)
 	if err != nil {
-		m.logError("get general setting failed", "err", err)
+		m.logError("get conversation setting failed", "err", err)
 		return nil, apperrors.ErrGetSettingsFailed
 	}
 
-	setting := &domains.GeneralSetting{
+	setting := &domains.ConversationSetting{
 		DefaultChatModel:         values[keyDefaultChatModel],
 		DefaultChatModelProvider: values[keyDefaultChatModelProvider],
 		SummaryModel:             values[keySummaryModel],
@@ -80,10 +80,10 @@ func (m *SettingManager) validateProvider(ctx context.Context, id string) error 
 	return err
 }
 
-func (m *SettingManager) UpdateGeneralSetting(
+func (m *SettingManager) UpdateConversationSetting(
 	ctx context.Context,
-	patch *domains.GeneralSettingUpdate,
-) (*domains.GeneralSetting, error) {
+	patch *domains.ConversationSettingUpdate,
+) (*domains.ConversationSetting, error) {
 	if patch != nil {
 		for _, id := range []*string{patch.DefaultChatModelProvider, patch.SummaryModelProvider} {
 			if id == nil {
@@ -114,12 +114,12 @@ func (m *SettingManager) UpdateGeneralSetting(
 		}
 	}
 
-	if err := m.kvRepo.Update(ctx, generalSettingScope, values); err != nil {
-		m.logError("update general setting failed", "err", err)
+	if err := m.kvRepo.Update(ctx, conversationSettingScope, values); err != nil {
+		m.logError("update conversation setting failed", "err", err)
 		return nil, apperrors.ErrUpdateSettingsFailed
 	}
 
-	return m.GetGeneralSetting(ctx)
+	return m.GetConversationSetting(ctx)
 }
 
 // @Injectable
