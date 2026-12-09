@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/url"
 
+	"github.com/google/uuid"
 	"github.com/smtdfc/nagare/core/datastore/database/models"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	apperrors "github.com/smtdfc/nagare/core/errors"
@@ -32,11 +33,68 @@ func ensureColumns(ctx context.Context, db *bun.DB, table string, columns map[st
 	return nil
 }
 
+func hasColumn(ctx context.Context, db *bun.DB, table, name string) (bool, error) {
+	var count int
+	err := db.NewRaw("SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?", table, name).Scan(ctx, &count)
+	return count > 0, err
+}
+
+func backfillChannels(ctx context.Context, db *bun.DB) error {
+	exists, err := hasColumn(ctx, db, "sessions", "channel_id")
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return nil
+	}
+
+	var legacy []struct {
+		SessionID  string         `bun:"session_id"`
+		PluginID   sql.NullString `bun:"plugin_id"`
+		ExternalID string         `bun:"external_id"`
+	}
+	err = db.NewRaw("SELECT id AS session_id, plugin_id, channel_id AS external_id FROM sessions WHERE channel_id != ''").Scan(ctx, &legacy)
+	if err != nil {
+		return err
+	}
+
+	for _, row := range legacy {
+		var count int
+		err := db.NewRaw("SELECT COUNT(*) FROM channels WHERE session_id = ?", row.SessionID).Scan(ctx, &count)
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			continue
+		}
+
+		id, err := uuid.NewV7()
+		if err != nil {
+			return err
+		}
+		_, err = db.NewInsert().Model(&models.Channel{
+			ID:            id.String(),
+			SessionID:     row.SessionID,
+			PluginID:      row.PluginID.String,
+			ExternalID:    row.ExternalID,
+			IsActive:      true,
+			AllowMessages: true,
+		}).Exec(ctx)
+		if err != nil {
+			return err
+		}
+	}
+
+	_, err = db.ExecContext(ctx, "ALTER TABLE sessions DROP COLUMN channel_id")
+	return err
+}
+
 func RunMigration(db *bun.DB) error {
 	ctx := context.Background()
 	models := []interface{}{
 		(*models.ModelProvider)(nil),
 		(*models.Session)(nil),
+		(*models.Channel)(nil),
 		(*models.Message)(nil),
 		(*models.KV)(nil),
 		(*models.Plugin)(nil),
@@ -53,11 +111,14 @@ func RunMigration(db *bun.DB) error {
 		}
 	}
 
-	return ensureColumns(ctx, db, "sessions", map[string]string{
+	if err := ensureColumns(ctx, db, "sessions", map[string]string{
 		"current_model":    "VARCHAR",
 		"current_provider": "uuid",
-		"channel_id":       "VARCHAR NOT NULL DEFAULT ''",
-	})
+	}); err != nil {
+		return err
+	}
+
+	return backfillChannels(ctx, db)
 }
 
 // @Injectable

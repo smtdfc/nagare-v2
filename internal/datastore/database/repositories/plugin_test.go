@@ -73,26 +73,3 @@ func TestPluginRepository_CreateGetUpdateDelete(t *testing.T) {
 	assert.ErrorIs(t, repo.Update(ctx, &domains.Plugin{ID: "missing"}), ErrNotFound)
 	assert.ErrorIs(t, repo.Delete(ctx, "missing"), ErrNotFound)
 }
-
-func TestSessionRepository_FindByChannelID(t *testing.T) {
-	_, repo := newPluginTestRepository(t)
-	ctx := context.Background()
-
-	session := &domains.Session{
-		Title:     "discord:123",
-		Type:      domains.PluginSession,
-		PluginID:  "plugin-1",
-		ChannelID: "discord:123",
-	}
-	require.NoError(t, repo.Create(ctx, session))
-
-	found, err := repo.FindByChannelID(ctx, domains.PluginSession, "plugin-1", "discord:123")
-	require.NoError(t, err)
-	require.NotNil(t, found)
-	assert.Equal(t, session.ID, found.ID)
-	assert.Equal(t, "discord:123", found.ChannelID)
-
-	missing, err := repo.FindByChannelID(ctx, domains.PluginSession, "plugin-1", "discord:456")
-	assert.ErrorIs(t, err, ErrNotFound)
-	assert.Nil(t, missing)
-}

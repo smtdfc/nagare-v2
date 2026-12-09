@@ -120,6 +120,53 @@ func TestRunMigration_CreatesMessagesTable(t *testing.T) {
 	assert.Equal(t, 1, count)
 }
 
+func TestRunMigration_BackfillsChannelsFromLegacySessions(t *testing.T) {
+	db, err := InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "legacy.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	_, err = db.ExecContext(t.Context(), "DROP TABLE sessions")
+	require.NoError(t, err)
+	_, err = db.ExecContext(t.Context(), "CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT NOT NULL, type INTEGER NOT NULL DEFAULT 0, plugin_id TEXT, channel_id TEXT NOT NULL DEFAULT '')")
+	require.NoError(t, err)
+	_, err = db.ExecContext(t.Context(), "INSERT INTO sessions (id, title, type, plugin_id, channel_id) VALUES ('session-1', 'telegram:42', 1, 'plugin-1', 'telegram:42'), ('session-2', 'plain', 0, NULL, '')")
+	require.NoError(t, err)
+
+	require.NoError(t, RunMigration(db))
+
+	var row struct {
+		SessionID     string `bun:"session_id"`
+		PluginID      string `bun:"plugin_id"`
+		ExternalID    string `bun:"external_id"`
+		IsActive      int    `bun:"is_active"`
+		AllowMessages int    `bun:"allow_messages"`
+	}
+	err = db.NewRaw("SELECT session_id, plugin_id, external_id, is_active, allow_messages FROM channels").Scan(t.Context(), &row)
+	require.NoError(t, err)
+	assert.Equal(t, "session-1", row.SessionID)
+	assert.Equal(t, "plugin-1", row.PluginID)
+	assert.Equal(t, "telegram:42", row.ExternalID)
+	assert.Equal(t, 1, row.IsActive)
+	assert.Equal(t, 1, row.AllowMessages)
+
+	var columnCount int
+	err = db.NewRaw(
+		"SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = ?",
+		"channel_id",
+	).Scan(t.Context(), &columnCount)
+	require.NoError(t, err)
+	assert.Equal(t, 0, columnCount)
+
+	require.NoError(t, RunMigration(db))
+
+	var channelCount int
+	err = db.NewRaw("SELECT COUNT(*) FROM channels").Scan(t.Context(), &channelCount)
+	require.NoError(t, err)
+	assert.Equal(t, 1, channelCount)
+}
+
 func TestRunMigration_CreatesKVTable(t *testing.T) {
 	db, err := InitDatabase(&filesystem.DataPaths{
 		MainDatabaseFile: filepath.Join(t.TempDir(), "kv.db"),

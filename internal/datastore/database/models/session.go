@@ -19,9 +19,8 @@ type Session struct {
 	ID    string `bun:",pk,type:uuid"`
 	Title string `bun:",notnull"`
 
-	Type      SessionType `bun:",default:0"`
-	PluginID  string      `bun:",nullzero,type:uuid"`
-	ChannelID string      `bun:",default:''"`
+	Type     SessionType `bun:",default:0"`
+	PluginID string      `bun:",nullzero,type:uuid"`
 
 	CurrentModel      string         `bun:",nullzero"`
 	CurrentProviderID string         `bun:"current_provider,nullzero,type:uuid"`
