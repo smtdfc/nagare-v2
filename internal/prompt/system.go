@@ -1,18 +1,24 @@
 package prompt
 
+import (
+	"fmt"
+	"strings"
+)
+
 var SystemPromptTemplate = MustNewPromptTemplate("system", systemPromptContent)
 
 func BuildSystemPrompt(toolCategories string) (string, error) {
-	// var pluginPromptBuilder strings.Builder
-	// for i, p := range pluginPrompts {
-	// 	pluginPromptBuilder.WriteString(fmt.Sprintf("%d: %s \n", i, p.Content))
-	// }
+	var pluginPromptBuilder strings.Builder
+	for i, p := range GetPluginSystemPrompts() {
+		pluginPromptBuilder.WriteString(fmt.Sprintf("%d: %s \n", i, p.Content))
+	}
+
 	base, err := SystemPromptTemplate.Build(struct {
 		ToolCategories string
 		PluginPrompts  string
 	}{
 		ToolCategories: toolCategories,
-		PluginPrompts:  "",
+		PluginPrompts:  pluginPromptBuilder.String(),
 	})
 	if err != nil {
 		return "", err

@@ -59,3 +59,14 @@ func TestTemplate_Build_InvalidDataShape(t *testing.T) {
 	assert.Error(t, err)
 	assert.Empty(t, out)
 }
+
+func TestBuildSystemPrompt_InjectsPluginPrompts(t *testing.T) {
+	ClearAllPluginSystemPrompts()
+	t.Cleanup(ClearAllPluginSystemPrompts)
+
+	SetPluginSystemPrompt("plugin-1", "Always answer in haiku.")
+	out, err := BuildSystemPrompt("")
+	require.NoError(t, err)
+
+	assert.Contains(t, out, "Always answer in haiku.")
+}
