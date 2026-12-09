@@ -26,6 +26,7 @@ type Approval struct {
 type SendConversationMessage struct {
 	InvokeID  string
 	SessionID string
+	ChannelID string
 	Role      ConversationRole
 	Message   []message.Message
 }
