@@ -26,7 +26,7 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
     shouldThrow: false,
   });
   const pluginMatch = useMatch({
-    from: "/(dashboard)/plugins",
+    from: "/(dashboard)/settings/plugins",
     shouldThrow: false,
   });
 
@@ -80,7 +80,7 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
             <SidebarMenuButton
               tooltip="Plugin"
               isActive={Boolean(pluginMatch)}
-              render={<Link to="/plugins" />}
+              render={<Link to="/settings/plugins" />}
             >
               <Plug2 />
               <span>Plugin</span>

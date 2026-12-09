@@ -5,7 +5,7 @@ export interface SettingItem {
   title: string;
   description: string;
   icon: LucideIcon;
-  to: "/settings/conversation";
+  to: "/settings/conversation" | "/settings/plugins" | "/settings/channels";
 }
 
 export interface SettingSection {

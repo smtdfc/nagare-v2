@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { MessagesSquareIcon } from "lucide-react";
+import { MessagesSquareIcon, Plug2, RadioIcon } from "lucide-react";
 
 import {
   SettingItem,
@@ -22,6 +22,23 @@ const settingSections: SettingSection[] = [
         description: "Manage the default models used in conversations.",
         icon: MessagesSquareIcon,
         to: "/settings/conversation",
+      },
+    ],
+  },
+  {
+    category: "Integrations",
+    items: [
+      {
+        title: "Plugin settings",
+        description: "Install, update and toggle plugins.",
+        icon: Plug2,
+        to: "/settings/plugins",
+      },
+      {
+        title: "Channels",
+        description: "Manage messaging channels linked to sessions.",
+        icon: RadioIcon,
+        to: "/settings/channels",
       },
     ],
   },

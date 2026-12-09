@@ -52,7 +52,7 @@ import {
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SettingsHeader } from "@/components/settings-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { getErrorMessage } from "@/lib/error";
@@ -65,8 +65,11 @@ import { cn } from "@/lib/utils";
 import { pluginsQuery, usePluginStatus, usePlugins } from "@/queries/plugin";
 import { PluginService, type PluginUploadResponse } from "@/services/plugin";
 
-export const Route = createFileRoute("/(dashboard)/plugins")({
+export const Route = createFileRoute("/(dashboard)/settings/plugins")({
   component: RouteComponent,
+  staticData: {
+    breadcrumb: "Plugin settings",
+  },
 });
 
 const featureLabels: Record<string, string> = {
@@ -525,21 +528,12 @@ function RouteComponent() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-2 px-3">
-        <SidebarTrigger />
-        <span className="text-sm font-medium">Plugins</span>
-      </header>
-
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <h3 className="text-lg font-semibold tracking-tight">Plugins</h3>
-              <p className="text-xs text-muted-foreground">
-                Extend Nagare with tools, model providers and chat features.
-              </p>
-            </div>
+    <div className="flex w-full flex-col items-center p-6">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        <SettingsHeader
+          title="Plugin settings"
+          description="Extend Nagare with tools, model providers and chat features."
+          action={
             <div className="flex shrink-0 gap-2">
               <Button
                 size="sm"
@@ -555,7 +549,8 @@ function RouteComponent() {
                 Install plugin
               </Button>
             </div>
-          </div>
+          }
+        />
 
           {error ? (
             <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-16 text-center">
@@ -610,7 +605,6 @@ function RouteComponent() {
               ))}
             </div>
           )}
-        </div>
       </div>
 
       <InstallPluginDialog
