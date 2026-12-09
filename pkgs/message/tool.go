@@ -5,6 +5,7 @@ import "github.com/google/uuid"
 var (
 	ToolCall       MessageType = "ToolCall"
 	ToolCallResult MessageType = "ToolCallResult"
+	ToolPromote    MessageType = "ToolPromote"
 )
 
 type ToolCallMessage struct {
@@ -82,5 +83,36 @@ func NewToolCallResultMessage(callID, name, result string, isError bool) *ToolCa
 		Name:    name,
 		Result:  result,
 		IsError: isError,
+	}
+}
+
+type ToolPromoteMessage struct {
+	ID       string      `json:"id"`
+	InvokeID string      `json:"invoke_id"`
+	Type     MessageType `json:"type"`
+	Tools    []string    `json:"tools"`
+}
+
+func (m *ToolPromoteMessage) GetID() string {
+	return m.ID
+}
+
+func (m *ToolPromoteMessage) GetType() MessageType {
+	return m.Type
+}
+
+func (m *ToolPromoteMessage) GetInvokeID() string {
+	return m.InvokeID
+}
+
+func (m *ToolPromoteMessage) SetInvokeID(invokeID string) {
+	m.InvokeID = invokeID
+}
+
+func NewToolPromoteMessage(tools []string) *ToolPromoteMessage {
+	return &ToolPromoteMessage{
+		ID:    uuid.New().String(),
+		Type:  ToolPromote,
+		Tools: tools,
 	}
 }
