@@ -33,7 +33,14 @@ func newSessionTestManager(t *testing.T) (*SessionManager, *bun.DB) {
 		logger.NewLogger(),
 		repositories.NewModelProviderRepository(db),
 	)
-	return NewSessionManager(logger.NewLogger(), repo, providerMgr), db
+	return NewSessionManager(
+		logger.NewLogger(),
+		repo,
+		repositories.NewMessageRepository(db),
+		repositories.NewPluginRepository(db),
+		providerMgr,
+		nil,
+	), db
 }
 
 func TestSessionManager_CreateGetListUpdateDelete(t *testing.T) {

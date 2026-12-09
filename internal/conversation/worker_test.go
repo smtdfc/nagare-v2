@@ -47,15 +47,24 @@ func newTestWorker(t *testing.T, providerURL string, poolSize int) (*Worker, *ev
 	require.NoError(t, providerRepo.Create(t.Context(), provider))
 
 	sessionRepo := repositories.NewSessionRepository(db)
-	sessionMgr := NewSessionManager(log, sessionRepo, providerMgr)
+	sessionMgr := NewSessionManager(
+		log,
+		sessionRepo,
+		repositories.NewMessageRepository(db),
+		repositories.NewPluginRepository(db),
+		providerMgr,
+		nil,
+	)
 	conversationMgr := NewConversationManager(log, repositories.NewMessageRepository(db), sessionMgr)
 	bus := eventbus.ProvideEventBus()
 	t.Cleanup(bus.Close)
 	chunkQueue := queues.NewConversationMessageQueue()
 	t.Cleanup(chunkQueue.Close)
+	pluginQueue := queues.NewPluginMessageQueue()
+	t.Cleanup(pluginQueue.Close)
 	pool := agent.NewAgentPool(&configuration.Configuration{AgentPoolSize: poolSize}, log)
 	registry := NewInvocationRegistry()
-	worker := NewWorker(log, bus, registry, pool, providerMgr, sessionMgr, conversationMgr, chunkQueue, tool.NewToolManager(), nil)
+	worker := NewWorker(log, bus, registry, pool, providerMgr, sessionMgr, conversationMgr, chunkQueue, pluginQueue, tool.NewToolManager(), nil)
 	return worker, bus, sessionMgr, registry, pool, provider, db
 }
 

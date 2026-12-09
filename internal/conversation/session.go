@@ -10,6 +10,7 @@ import (
 	"github.com/smtdfc/nagare/core/domains"
 	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/modelprovider"
+	"github.com/smtdfc/nagare/core/settings"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 )
@@ -19,7 +20,10 @@ const prepareMessageLimit = 40
 type SessionManager struct {
 	logger      *logger.Logger
 	sessionRepo *repositories.SessionRepository
+	messageRepo *repositories.MessageRepository
+	pluginRepo  *repositories.PluginRepository
 	providerMgr *modelprovider.Manager
+	settingMgr  *settings.SettingManager
 }
 
 func (m *SessionManager) logError(message string, args ...any) {
@@ -101,6 +105,10 @@ func (m *SessionManager) GetUserSession(ctx context.Context, id string) (*domain
 	return m.getSession(ctx, id, domains.UserSession)
 }
 
+func (m *SessionManager) GetSession(ctx context.Context, id string) (*domains.Session, error) {
+	return m.getSession(ctx, id, "")
+}
+
 func (m *SessionManager) getSessionWithMessages(
 	ctx context.Context,
 	id string,
@@ -139,6 +147,95 @@ func (m *SessionManager) GetPluginSessionWithMessages(
 	cursor *string,
 ) (*domains.Session, []message.Message, error) {
 	return m.getSessionWithMessages(ctx, id, cursor, domains.PluginSession)
+}
+
+func (m *SessionManager) PreparePluginSession(
+	ctx context.Context,
+	channelID string,
+	pluginID string,
+) (*domains.Session, error) {
+	if channelID == "" || pluginID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	pluginEntity, err := m.pluginRepo.GetByID(ctx, pluginID)
+	if err != nil {
+		m.logError("get plugin failed", "err", err, "plugin_id", pluginID)
+		return nil, apperrors.ErrPreparePluginSessionFailed
+	}
+	if pluginEntity == nil {
+		return nil, apperrors.ErrPluginNotFound
+	}
+
+	existing, err := m.sessionRepo.FindByChannelID(ctx, domains.PluginSession, pluginEntity.ID, channelID)
+	if err != nil {
+		m.logError("find plugin session failed", "err", err, "channel_id", channelID)
+		return nil, apperrors.ErrPreparePluginSessionFailed
+	}
+	if existing != nil {
+		return existing, nil
+	}
+
+	entity := &domains.Session{
+		Title:     channelID,
+		ChannelID: channelID,
+	}
+	if m.settingMgr != nil {
+		defaults, err := m.settingMgr.GetConversationSetting(ctx)
+		if err != nil {
+			return nil, err
+		}
+		entity.CurrentProviderID = defaults.DefaultChatModelProvider
+		entity.CurrentModel = defaults.DefaultChatModel
+	}
+
+	created, err := m.createSession(ctx, entity, domains.PluginSession, pluginEntity.ID)
+	if err != nil {
+		m.logError("create plugin session failed", "err", err, "channel_id", channelID)
+		return nil, err
+	}
+
+	return created, nil
+}
+
+func (m *SessionManager) GetPluginSessionByChannel(
+	ctx context.Context,
+	channelID string,
+	pluginID string,
+) (*domains.Session, error) {
+	pluginEntity, err := m.pluginRepo.GetByID(ctx, pluginID)
+	if err != nil {
+		m.logError("get plugin failed", "err", err, "plugin_id", pluginID)
+		return nil, apperrors.ErrGetSessionFailed
+	}
+	if pluginEntity == nil {
+		return nil, apperrors.ErrPluginNotFound
+	}
+
+	session, err := m.sessionRepo.FindByChannelID(ctx, domains.PluginSession, pluginEntity.ID, channelID)
+	if err != nil {
+		m.logError("find plugin session failed", "err", err, "channel_id", channelID)
+		return nil, apperrors.ErrGetSessionFailed
+	}
+	if session == nil {
+		return nil, apperrors.ErrSessionNotFound
+	}
+
+	return session, nil
+}
+
+func (m *SessionManager) ResetChatChannel(ctx context.Context, channelID string, pluginID string) error {
+	session, err := m.GetPluginSessionByChannel(ctx, channelID, pluginID)
+	if err != nil {
+		return err
+	}
+
+	if err := m.messageRepo.DeleteBySessionID(ctx, session.ID); err != nil {
+		m.logError("delete session messages failed", "err", err, "session_id", session.ID)
+		return apperrors.ErrResetSessionFailed
+	}
+
+	return nil
 }
 
 func (m *SessionManager) prepareConversation(ctx context.Context, sessionID string) (*domains.Conversation, error) {
@@ -304,11 +401,17 @@ func (m *SessionManager) DeleteUserSession(ctx context.Context, id string) (*dom
 func NewSessionManager(
 	logger *logger.Logger,
 	sessionRepo *repositories.SessionRepository,
+	messageRepo *repositories.MessageRepository,
+	pluginRepo *repositories.PluginRepository,
 	providerMgr *modelprovider.Manager,
+	settingMgr *settings.SettingManager,
 ) *SessionManager {
 	return &SessionManager{
 		logger:      logger,
 		sessionRepo: sessionRepo,
+		messageRepo: messageRepo,
+		pluginRepo:  pluginRepo,
 		providerMgr: providerMgr,
+		settingMgr:  settingMgr,
 	}
 }

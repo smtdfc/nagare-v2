@@ -31,10 +31,13 @@ type Worker struct {
 	agentPool          *agent.Pool
 
 	conversationMessageQueue queues.ConversationMessageQueue
+	pluginMessageQueue       queues.PluginMessageQueue
 	queueOnce                sync.Once
 }
 
 func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data *eventbus.SendConversationMessage) {
+	pluginID := ""
+
 	emit := func(chunk message.Message) {
 		chunk.SetInvokeID(data.InvokeID)
 		err := w.conversationMessageQueue.Push(ctx, queues.ConversationMessageChunk{
@@ -45,6 +48,18 @@ func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data
 		})
 		if err != nil {
 			w.logger.Warn("queue conversation chunk failed", "err", err, "invoke_id", data.InvokeID)
+		}
+
+		err = w.pluginMessageQueue.Push(ctx, queues.PluginConversationChunk{
+			InvokeID:  data.InvokeID,
+			SessionID: data.SessionID,
+			ChannelID: data.ChannelID,
+			PluginID:  pluginID,
+			Role:      data.Role,
+			Chunk:     chunk,
+		})
+		if err != nil {
+			w.logger.Warn("queue plugin chunk failed", "err", err, "invoke_id", data.InvokeID)
 		}
 	}
 
@@ -65,6 +80,7 @@ func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data
 		fail(err)
 		return
 	}
+	pluginID = conversation.Session.PluginID
 
 	if conversation.Session.CurrentProviderID == "" {
 		fail(apperrors.ErrChatModelProviderNotSet)
@@ -183,6 +199,7 @@ func NewWorker(
 	sessionMgr *SessionManager,
 	conversationMgr *ConversationManager,
 	conversationMessageQueue queues.ConversationMessageQueue,
+	pluginMessageQueue queues.PluginMessageQueue,
 	toolMgr *tool.Manager,
 	hil *hil.Manager,
 ) *Worker {
@@ -195,6 +212,7 @@ func NewWorker(
 		sessionMgr:               sessionMgr,
 		conversationMgr:          conversationMgr,
 		conversationMessageQueue: conversationMessageQueue,
+		pluginMessageQueue:       pluginMessageQueue,
 		toolMgr:                  toolMgr,
 		hil:                      hil,
 	}
