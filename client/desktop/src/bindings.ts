@@ -1,8 +1,17 @@
 import { NagareUIBindings } from "@nagare-app/ui";
 import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 
 window.__nagareUIBindings = {
   environment: "desktop",
+  async pickFile(options) {
+    const selected = await open({
+      title: options?.title,
+      multiple: false,
+      filters: options?.filters,
+    });
+    return typeof selected === "string" ? selected : null;
+  },
   kv: {
     async set(name, value) {
       await invoke("kv_set", { name, value });
