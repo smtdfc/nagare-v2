@@ -40,6 +40,7 @@ func RunMigration(db *bun.DB) error {
 		(*models.Message)(nil),
 		(*models.KV)(nil),
 		(*models.Plugin)(nil),
+		(*models.CronJob)(nil),
 	}
 
 	for _, model := range models {
