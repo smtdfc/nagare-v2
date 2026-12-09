@@ -5,9 +5,15 @@ type KVStorage = {
 
 export type UIEnvironment = "desktop" | "web";
 
+export interface FilePickerOptions {
+  title?: string;
+  filters?: { name: string; extensions: string[] }[];
+}
+
 export interface NagareUIBindings {
   environment: UIEnvironment;
   kv: KVStorage;
+  pickFile?(options?: FilePickerOptions): Promise<string | null>;
 }
 
 export {};

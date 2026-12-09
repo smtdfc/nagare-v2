@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  FolderOpenIcon,
   Loader2Icon,
   MoreHorizontalIcon,
   OctagonXIcon,
@@ -55,7 +56,11 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { getErrorMessage } from "@/lib/error";
-import { isDesktopEnvironment } from "@/lib/environment";
+import {
+  canPickFile,
+  isDesktopEnvironment,
+  pickFilePath,
+} from "@/lib/environment";
 import { cn } from "@/lib/utils";
 import { pluginsQuery, usePluginStatus, usePlugins } from "@/queries/plugin";
 import { PluginService, type PluginUploadResponse } from "@/services/plugin";
@@ -351,6 +356,14 @@ function InstallPluginDialog({
   const isDesktop = isDesktopEnvironment();
   const pluginName = target?.name || target?.packageName || "this plugin";
 
+  const handleBrowse = async () => {
+    const picked = await pickFilePath({
+      title: "Select plugin package",
+      filters: [{ name: "Nagare plugin", extensions: ["nagare_plugin"] }],
+    });
+    if (picked) setLocalPath(picked);
+  };
+
   return (
     <Dialog
       open={open}
@@ -378,13 +391,27 @@ function InstallPluginDialog({
           {isDesktop ? (
             <div className="flex flex-col gap-1.5">
               <Label>Package path</Label>
-              <Input
-                value={localPath}
-                onChange={(event) => setLocalPath(event.target.value)}
-                placeholder="/path/to/plugin.nagare_plugin"
-                className="font-mono text-xs"
-                disabled={isPending}
-              />
+              <div className="flex items-center gap-2">
+                <Input
+                  value={localPath}
+                  onChange={(event) => setLocalPath(event.target.value)}
+                  placeholder="/path/to/plugin.nagare_plugin"
+                  className="font-mono text-xs"
+                  disabled={isPending}
+                />
+                {canPickFile() ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isPending}
+                    onClick={() => void handleBrowse()}
+                  >
+                    <FolderOpenIcon />
+                    Browse
+                  </Button>
+                ) : null}
+              </div>
             </div>
           ) : (
             <>
