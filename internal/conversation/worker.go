@@ -109,7 +109,10 @@ func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data
 	defer w.invocationRegistry.FinishInvocation(invocation)
 
 	toolCtx := hil.WithManager(invocation.Context, w.hil, data.SessionID, data.InvokeID)
-	executeCtx := execution.NewContext(toolCtx).WithToolManager(w.toolMgr).WithHIL(w.hil)
+	executeCtx := execution.NewContext(toolCtx).
+		WithToolManager(w.toolMgr).
+		WithHIL(w.hil).
+		WithSession(data.SessionID, data.InvokeID)
 	for _, input := range data.Message {
 		input.SetInvokeID(data.InvokeID)
 		emit(input)

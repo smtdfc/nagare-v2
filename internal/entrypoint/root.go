@@ -7,6 +7,7 @@ import (
 	"syscall"
 
 	"github.com/smtdfc/nagare/core/conversation"
+	"github.com/smtdfc/nagare/core/cronjob"
 	"github.com/smtdfc/nagare/core/datastore/filesystem"
 	pluginHost "github.com/smtdfc/nagare/core/plugin/host"
 	pluginManager "github.com/smtdfc/nagare/core/plugin/manager"
@@ -21,6 +22,7 @@ type Entrypoint struct {
 	gateway            *transport.Gateway
 	dataDirInitializer *filesystem.DataDirInitializer
 	conversationWorker *conversation.Worker
+	cronJobWorker      *cronjob.Worker
 	websocketWorker    *ws.WebsocketWorker
 	ipcHost            *ipcTransport.IPCHost
 	pluginHost         *pluginHost.PluginHost
@@ -42,6 +44,11 @@ func (e *Entrypoint) Start() error {
 
 	e.Logger.Info("Starting conversation worker")
 	e.conversationWorker.Do()
+
+	e.Logger.Info("Starting cronjob worker")
+	if e.cronJobWorker != nil {
+		e.cronJobWorker.Start()
+	}
 
 	e.Logger.Info("Starting websocket worker")
 	e.websocketWorker.Do()
@@ -70,6 +77,10 @@ func (e *Entrypoint) Start() error {
 }
 
 func (e *Entrypoint) Shutdown() error {
+	e.Logger.Info("Stopping cronjob worker")
+	if e.cronJobWorker != nil {
+		e.cronJobWorker.Stop()
+	}
 	e.Logger.Info("Stopping plugins")
 	if e.pluginMgr != nil {
 		_ = e.pluginMgr.StopAll(context.Background())
@@ -92,13 +103,14 @@ func (e *Entrypoint) Shutdown() error {
 
 // @Injectable
 // @Root
-func Run(dataDirInitializer *filesystem.DataDirInitializer, websocketWorker *ws.WebsocketWorker, db *bun.DB, logger *logger.Logger, gateway *transport.Gateway, conversationWorker *conversation.Worker, ipcHost *ipcTransport.IPCHost, pluginHost *pluginHost.PluginHost, pluginMgr *pluginManager.PluginManager) *Entrypoint {
+func Run(dataDirInitializer *filesystem.DataDirInitializer, websocketWorker *ws.WebsocketWorker, db *bun.DB, logger *logger.Logger, gateway *transport.Gateway, conversationWorker *conversation.Worker, cronJobWorker *cronjob.Worker, ipcHost *ipcTransport.IPCHost, pluginHost *pluginHost.PluginHost, pluginMgr *pluginManager.PluginManager) *Entrypoint {
 	return &Entrypoint{
 		dataDirInitializer: dataDirInitializer,
 		db:                 db,
 		Logger:             logger,
 		gateway:            gateway,
 		conversationWorker: conversationWorker,
+		cronJobWorker:      cronJobWorker,
 		websocketWorker:    websocketWorker,
 		ipcHost:            ipcHost,
 		pluginHost:         pluginHost,

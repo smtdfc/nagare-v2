@@ -113,7 +113,7 @@ func TestRegistry_SearchByCategory(t *testing.T) {
 }
 
 func TestManager_GetRegistry(t *testing.T) {
-	manager := NewToolManager()
+	manager := NewToolManager(nil)
 
 	registry := manager.GetRegistry()
 
@@ -122,7 +122,7 @@ func TestManager_GetRegistry(t *testing.T) {
 }
 
 func TestGlobalRegistry_HasBuiltinsRegistered(t *testing.T) {
-	manager := NewToolManager()
+	manager := NewToolManager(nil)
 
 	require.NotNil(t, manager.GetRegistry().FindByName("get_current_time"))
 	require.NotNil(t, manager.GetRegistry().FindByName("get_os_info"))
@@ -136,7 +136,7 @@ func TestGlobalRegistry_HasBuiltinsRegistered(t *testing.T) {
 }
 
 func TestManager_Call_ExecutesRegisteredTool(t *testing.T) {
-	manager := NewToolManager()
+	manager := NewToolManager(nil)
 	tool := &fakeTool{name: "lookup", execOut: `{"answer":"42"}`}
 	manager.GetRegistry().Register(tool, false)
 
@@ -150,7 +150,7 @@ func TestManager_Call_ExecutesRegisteredTool(t *testing.T) {
 }
 
 func TestManager_Call_ReturnsErrToolNotFound(t *testing.T) {
-	manager := NewToolManager()
+	manager := NewToolManager(nil)
 
 	call := message.NewToolCallMessage("call-1", "missing", "{}")
 	_, err := manager.Call(context.Background(), call)
@@ -160,7 +160,7 @@ func TestManager_Call_ReturnsErrToolNotFound(t *testing.T) {
 }
 
 func TestManager_Call_PropagatesToolError(t *testing.T) {
-	manager := NewToolManager()
+	manager := NewToolManager(nil)
 	tool := &fakeTool{name: "lookup", execErr: assert.AnError}
 	manager.GetRegistry().Register(tool, false)
 

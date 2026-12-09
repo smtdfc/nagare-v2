@@ -3,6 +3,7 @@ package tool
 import (
 	"context"
 
+	"github.com/smtdfc/nagare/core/cronjob"
 	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/pkgs/message"
 )
@@ -31,6 +32,10 @@ func (t *Manager) GetRegistry() *Registry {
 }
 
 // @Injectable
-func NewToolManager() *Manager {
+func NewToolManager(cronJobMgr *cronjob.Manager) *Manager {
+	if cronJobMgr != nil {
+		toolRegistry.Register(NewCreateCronJobTool(cronJobMgr), false)
+	}
+
 	return &Manager{}
 }

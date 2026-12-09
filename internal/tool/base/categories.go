@@ -14,4 +14,5 @@ const (
 	Process     ToolCategory = "tool:process"
 	Power       ToolCategory = "tool:power"
 	Browser     ToolCategory = "tool:browser"
+	Automation  ToolCategory = "tool:automation"
 )
