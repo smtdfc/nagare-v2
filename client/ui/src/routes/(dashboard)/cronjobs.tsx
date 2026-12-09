@@ -14,6 +14,15 @@ import {
 } from "lucide-react";
 import type { CronJob } from "@nagare-app/dtos";
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -57,48 +66,17 @@ function formatDateTime(value: string | null) {
   return dateTimeFormatter.format(date);
 }
 
-function StatusBadge({ status }: { status: string }) {
-  const scheduled = status === "scheduled";
-
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
-        scheduled
-          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-          : "bg-muted text-muted-foreground",
-      )}
-    >
-      <span
-        className={cn(
-          "size-1.5 rounded-full",
-          scheduled ? "bg-emerald-500" : "bg-muted-foreground",
-        )}
-      />
-      {scheduled ? "Scheduled" : "Paused"}
-    </span>
-  );
-}
-
 function CronJobCard({
   job,
   sessionTitle,
   isToggling,
-  isDeleting,
-  isConfirmingDelete,
   onToggle,
-  onRequestDelete,
-  onCancelDelete,
   onDelete,
 }: {
   job: CronJob;
   sessionTitle?: string;
   isToggling: boolean;
-  isDeleting: boolean;
-  isConfirmingDelete: boolean;
   onToggle: () => void;
-  onRequestDelete: () => void;
-  onCancelDelete: () => void;
   onDelete: () => void;
 }) {
   const scheduled = job.status === "scheduled";
@@ -111,7 +89,17 @@ function CronJobCard({
             <h5 className="truncate text-sm font-medium text-card-foreground">
               {job.name}
             </h5>
-            <StatusBadge status={job.status} />
+
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                scheduled
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "bg-muted text-muted-foreground",
+              )}
+            >
+              {scheduled ? "Scheduled" : "Paused"}
+            </span>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <ClockIcon className="size-3.5" />
@@ -121,63 +109,37 @@ function CronJobCard({
           </div>
         </div>
 
-        {isConfirmingDelete ? (
-          <div className="flex shrink-0 items-center gap-1">
-            <span className="text-xs text-muted-foreground">Delete?</span>
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={isDeleting}
-              onClick={onDelete}
-            >
-              {isDeleting ? (
-                <Loader2Icon className="animate-spin" />
-              ) : (
-                "Delete"
-              )}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={isDeleting}
-              onClick={onCancelDelete}
-            >
-              Cancel
-            </Button>
-          </div>
-        ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Cronjob actions"
-                  disabled={isToggling}
-                >
-                  {isToggling ? (
-                    <Loader2Icon className="animate-spin" />
-                  ) : (
-                    <MoreHorizontalIcon />
-                  )}
-                </Button>
-              }
-            />
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuGroup>
-                <DropdownMenuItem onClick={onToggle}>
-                  {scheduled ? <PauseIcon /> : <PlayIcon />}
-                  <span>{scheduled ? "Pause" : "Resume"}</span>
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onClick={onRequestDelete}>
-                <Trash2Icon />
-                <span>Delete</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Cronjob actions"
+                disabled={isToggling}
+              >
+                {isToggling ? (
+                  <Loader2Icon className="animate-spin" />
+                ) : (
+                  <MoreHorizontalIcon />
+                )}
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuGroup>
+              <DropdownMenuItem onClick={onToggle}>
+                {scheduled ? <PauseIcon /> : <PlayIcon />}
+                <span>{scheduled ? "Pause" : "Resume"}</span>
               </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={onDelete}>
+              <Trash2Icon />
+              <span>Delete</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <p className="mt-3 line-clamp-2 text-xs text-muted-foreground">
@@ -216,9 +178,7 @@ function RouteComponent() {
   const queryClient = useQueryClient();
   const { data: jobs = [], isLoading, isFetching, refetch } = useCronJobs();
   const { data: sessions = [] } = useSessions();
-  const [confirmingDeleteID, setConfirmingDeleteID] = useState<string | null>(
-    null,
-  );
+  const [deleteTarget, setDeleteTarget] = useState<CronJob | null>(null);
 
   const sessionTitles = new Map(
     sessions.map((session) => [session.id, session.title]),
@@ -250,7 +210,7 @@ function RouteComponent() {
         cronJobsQuery.queryKey,
         (current = []) => current.filter((job) => job.id !== id),
       );
-      setConfirmingDeleteID(null);
+      setDeleteTarget(null);
       toast.add({
         type: "success",
         description: "Cronjob deleted.",
@@ -268,9 +228,6 @@ function RouteComponent() {
 
   const togglingID = toggleMutation.isPending
     ? toggleMutation.variables?.id
-    : undefined;
-  const deletingID = deleteMutation.isPending
-    ? deleteMutation.variables
     : undefined;
 
   return (
@@ -330,18 +287,50 @@ function RouteComponent() {
                   job={job}
                   sessionTitle={sessionTitles.get(job.sessionId)}
                   isToggling={togglingID === job.id}
-                  isDeleting={deletingID === job.id}
-                  isConfirmingDelete={confirmingDeleteID === job.id}
                   onToggle={() => toggleMutation.mutate(job)}
-                  onRequestDelete={() => setConfirmingDeleteID(job.id)}
-                  onCancelDelete={() => setConfirmingDeleteID(null)}
-                  onDelete={() => deleteMutation.mutate(job.id)}
+                  onDelete={() => setDeleteTarget(job)}
                 />
               ))}
             </div>
           )}
         </div>
       </div>
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this cronjob?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget
+                ? `"${deleteTarget.name}" will stop running and be removed. This cannot be undone.`
+                : "This cronjob will stop running and be removed. This cannot be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              variant="destructive"
+              disabled={deleteMutation.isPending}
+              onClick={() => {
+                if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+              }}
+            >
+              {deleteMutation.isPending ? (
+                <Loader2Icon className="animate-spin" />
+              ) : (
+                "Delete"
+              )}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
