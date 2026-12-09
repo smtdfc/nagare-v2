@@ -105,6 +105,17 @@ func (o *OpenAIAdapter) toProviderMessage(msg message.Message) responses.Respons
 	return responses.ResponseInputItemUnionParam{}
 }
 
+// isModelInput reports whether a message belongs in the provider request.
+// Promotion and notice messages only exist for the client.
+func isModelInput(msg message.Message) bool {
+	switch msg.(type) {
+	case *message.ToolPromoteMessage, *message.CronJobCreatedMessage:
+		return false
+	default:
+		return true
+	}
+}
+
 func (o *OpenAIAdapter) TransformToolDeclarations(tools []base.ITool[any, any]) ([]responses.ToolUnionParam, error) {
 	toolParams := make([]responses.ToolUnionParam, len(tools))
 
@@ -142,8 +153,7 @@ func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, co
 
 	messages := make([]responses.ResponseInputItemUnionParam, 0, len(inputs))
 	for _, msg := range inputs {
-		// Promotion messages only steer tool availability outside the model.
-		if _, ok := msg.(*message.ToolPromoteMessage); ok {
+		if !isModelInput(msg) {
 			continue
 		}
 

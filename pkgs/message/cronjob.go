@@ -1,8 +1,15 @@
 package message
 
-import "github.com/google/uuid"
+import (
+	"time"
 
-const CronJobTrigger MessageType = "CronJobTrigger"
+	"github.com/google/uuid"
+)
+
+var (
+	CronJobTrigger MessageType = "CronJobTrigger"
+	CronJobCreated MessageType = "CronJobCreated"
+)
 
 type CronJobTriggerMessage struct {
 	ID       string      `json:"id"`
@@ -33,5 +40,41 @@ func NewCronJobTriggerMessage(prompt string) *CronJobTriggerMessage {
 		InvokeID: "",
 		Type:     CronJobTrigger,
 		Prompt:   prompt,
+	}
+}
+
+type CronJobCreatedMessage struct {
+	ID          string      `json:"id"`
+	InvokeID    string      `json:"invoke_id"`
+	Type        MessageType `json:"type"`
+	Name        string      `json:"name"`
+	CronExpr    string      `json:"cron_expr"`
+	NextRunTime *time.Time  `json:"next_run_time"`
+}
+
+func (c *CronJobCreatedMessage) GetID() string {
+	return c.ID
+}
+
+func (c *CronJobCreatedMessage) GetInvokeID() string {
+	return c.InvokeID
+}
+
+func (c *CronJobCreatedMessage) GetType() MessageType {
+	return c.Type
+}
+
+func (c *CronJobCreatedMessage) SetInvokeID(id string) {
+	c.InvokeID = id
+}
+
+func NewCronJobCreatedMessage(name, cronExpr string, nextRunTime *time.Time) *CronJobCreatedMessage {
+	return &CronJobCreatedMessage{
+		ID:          uuid.New().String(),
+		InvokeID:    "",
+		Type:        CronJobCreated,
+		Name:        name,
+		CronExpr:    cronExpr,
+		NextRunTime: nextRunTime,
 	}
 }

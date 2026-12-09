@@ -60,6 +60,8 @@ func decodeMessage(model *models.Message) (message.Message, error) {
 		msg = &message.HumanApprovalRequestMessage{}
 	case message.CronJobTrigger:
 		msg = &message.CronJobTriggerMessage{}
+	case message.CronJobCreated:
+		msg = &message.CronJobCreatedMessage{}
 	default:
 		return nil, fmt.Errorf("unknown message type %q", model.Type)
 	}
