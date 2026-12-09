@@ -13,7 +13,10 @@ import { Route as dashboardRouteRouteImport } from './routes/(dashboard)/route'
 import { Route as authAuthRouteImport } from './routes/(auth)/auth'
 import { Route as dashboardIndexRouteImport } from './routes/(dashboard)/index'
 import { Route as dashboardConversationRouteRouteImport } from './routes/(dashboard)/conversation/route'
+import { Route as dashboardSettingsRouteRouteImport } from './routes/(dashboard)/settings/route'
 import { Route as dashboardConversationIdRouteImport } from './routes/(dashboard)/conversation/$id'
+import { Route as dashboardSettingsIndexRouteImport } from './routes/(dashboard)/settings/index'
+import { Route as dashboardSettingsConversationRouteImport } from './routes/(dashboard)/settings/conversation'
 
 const dashboardRouteRoute = dashboardRouteRouteImport.update({
   id: '/(dashboard)',
@@ -35,44 +38,84 @@ const dashboardConversationRouteRoute =
     path: '/conversation',
     getParentRoute: () => dashboardRouteRoute,
   } as any)
+const dashboardSettingsRouteRoute = dashboardSettingsRouteRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => dashboardRouteRoute,
+} as any)
 const dashboardConversationIdRoute = dashboardConversationIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => dashboardConversationRouteRoute,
 } as any)
+const dashboardSettingsIndexRoute = dashboardSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => dashboardSettingsRouteRoute,
+} as any)
+const dashboardSettingsConversationRoute =
+  dashboardSettingsConversationRouteImport.update({
+    id: '/conversation',
+    path: '/conversation',
+    getParentRoute: () => dashboardSettingsRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof dashboardIndexRoute
   '/conversation': typeof dashboardConversationRouteRouteWithChildren
+  '/settings': typeof dashboardSettingsRouteRouteWithChildren
   '/auth': typeof authAuthRoute
   '/conversation/$id': typeof dashboardConversationIdRoute
+  '/settings/conversation': typeof dashboardSettingsConversationRoute
+  '/settings/': typeof dashboardSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/conversation': typeof dashboardConversationRouteRouteWithChildren
   '/auth': typeof authAuthRoute
   '/': typeof dashboardIndexRoute
   '/conversation/$id': typeof dashboardConversationIdRoute
+  '/settings/conversation': typeof dashboardSettingsConversationRoute
+  '/settings': typeof dashboardSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/(dashboard)': typeof dashboardRouteRouteWithChildren
   '/(dashboard)/conversation': typeof dashboardConversationRouteRouteWithChildren
+  '/(dashboard)/settings': typeof dashboardSettingsRouteRouteWithChildren
   '/(auth)/auth': typeof authAuthRoute
   '/(dashboard)/': typeof dashboardIndexRoute
   '/(dashboard)/conversation/$id': typeof dashboardConversationIdRoute
+  '/(dashboard)/settings/conversation': typeof dashboardSettingsConversationRoute
+  '/(dashboard)/settings/': typeof dashboardSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/conversation' | '/auth' | '/conversation/$id'
+  fullPaths:
+    | '/'
+    | '/conversation'
+    | '/settings'
+    | '/auth'
+    | '/conversation/$id'
+    | '/settings/conversation'
+    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/conversation' | '/auth' | '/' | '/conversation/$id'
+  to:
+    | '/conversation'
+    | '/auth'
+    | '/'
+    | '/conversation/$id'
+    | '/settings/conversation'
+    | '/settings'
   id:
     | '__root__'
     | '/(dashboard)'
     | '/(dashboard)/conversation'
+    | '/(dashboard)/settings'
     | '/(auth)/auth'
     | '/(dashboard)/'
     | '/(dashboard)/conversation/$id'
+    | '/(dashboard)/settings/conversation'
+    | '/(dashboard)/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -110,12 +153,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof dashboardConversationRouteRouteImport
       parentRoute: typeof dashboardRouteRoute
     }
+    '/(dashboard)/settings': {
+      id: '/(dashboard)/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof dashboardSettingsRouteRouteImport
+      parentRoute: typeof dashboardRouteRoute
+    }
     '/(dashboard)/conversation/$id': {
       id: '/(dashboard)/conversation/$id'
       path: '/$id'
       fullPath: '/conversation/$id'
       preLoaderRoute: typeof dashboardConversationIdRouteImport
       parentRoute: typeof dashboardConversationRouteRoute
+    }
+    '/(dashboard)/settings/': {
+      id: '/(dashboard)/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof dashboardSettingsIndexRouteImport
+      parentRoute: typeof dashboardSettingsRouteRoute
+    }
+    '/(dashboard)/settings/conversation': {
+      id: '/(dashboard)/settings/conversation'
+      path: '/conversation'
+      fullPath: '/settings/conversation'
+      preLoaderRoute: typeof dashboardSettingsConversationRouteImport
+      parentRoute: typeof dashboardSettingsRouteRoute
     }
   }
 }
@@ -134,13 +198,31 @@ const dashboardConversationRouteRouteWithChildren =
     dashboardConversationRouteRouteChildren,
   )
 
+interface dashboardSettingsRouteRouteChildren {
+  dashboardSettingsConversationRoute: typeof dashboardSettingsConversationRoute
+  dashboardSettingsIndexRoute: typeof dashboardSettingsIndexRoute
+}
+
+const dashboardSettingsRouteRouteChildren: dashboardSettingsRouteRouteChildren =
+  {
+    dashboardSettingsConversationRoute: dashboardSettingsConversationRoute,
+    dashboardSettingsIndexRoute: dashboardSettingsIndexRoute,
+  }
+
+const dashboardSettingsRouteRouteWithChildren =
+  dashboardSettingsRouteRoute._addFileChildren(
+    dashboardSettingsRouteRouteChildren,
+  )
+
 interface dashboardRouteRouteChildren {
   dashboardConversationRouteRoute: typeof dashboardConversationRouteRouteWithChildren
+  dashboardSettingsRouteRoute: typeof dashboardSettingsRouteRouteWithChildren
   dashboardIndexRoute: typeof dashboardIndexRoute
 }
 
 const dashboardRouteRouteChildren: dashboardRouteRouteChildren = {
   dashboardConversationRouteRoute: dashboardConversationRouteRouteWithChildren,
+  dashboardSettingsRouteRoute: dashboardSettingsRouteRouteWithChildren,
   dashboardIndexRoute: dashboardIndexRoute,
 }
 

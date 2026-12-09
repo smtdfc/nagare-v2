@@ -74,7 +74,10 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
             <ThemeToggle />
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Settings">
+            <SidebarMenuButton
+              tooltip="Settings"
+              render={<Link to="/settings" />}
+            >
               <SettingsIcon />
               <span>Settings</span>
             </SidebarMenuButton>
