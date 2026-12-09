@@ -11,7 +11,7 @@ type CronJobController struct {
 }
 
 func (c *CronJobController) List(ctx fiber.Ctx) error {
-	data, err := c.cronJobService.ListBySession(ctx.Context(), ctx.Params("id"))
+	data, err := c.cronJobService.List(ctx.Context(), ctx.Query("sessionId"))
 	if err != nil {
 		return err
 	}

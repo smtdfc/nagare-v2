@@ -82,7 +82,7 @@ func TestCronJobManager_ListAndDelete(t *testing.T) {
 	_, err = manager.Create(ctx, other.ID, "Daily", "Pong", "0 9 * * *")
 	require.NoError(t, err)
 
-	jobs, err := manager.ListBySession(ctx, session.ID)
+	jobs, err := manager.List(ctx, session.ID)
 	require.NoError(t, err)
 	require.Len(t, jobs, 1)
 	assert.Equal(t, job.ID, jobs[0].ID)

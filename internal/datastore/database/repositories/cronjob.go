@@ -70,12 +70,15 @@ func (m *CronJobRepository) GetByID(ctx context.Context, id string) (*domains.Cr
 	return m.mapToDomain(&model), nil
 }
 
-func (m *CronJobRepository) ListBySession(ctx context.Context, sessionID string) ([]*domains.CronJob, error) {
+// List returns every cronjob, or only those of one session when sessionID is set.
+func (m *CronJobRepository) List(ctx context.Context, sessionID string) ([]*domains.CronJob, error) {
 	var stored []models.CronJob
-	if err := m.db.NewSelect().Model(&stored).
-		Where("session_id = ?", sessionID).
-		OrderExpr("created_at ASC, id ASC").
-		Scan(ctx); err != nil {
+	query := m.db.NewSelect().Model(&stored).OrderExpr("created_at ASC, id ASC")
+	if sessionID != "" {
+		query = query.Where("session_id = ?", sessionID)
+	}
+
+	if err := query.Scan(ctx); err != nil {
 		return nil, err
 	}
 

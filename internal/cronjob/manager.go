@@ -65,13 +65,11 @@ func (m *Manager) Create(ctx context.Context, sessionID, name, prompt, cronExpr 
 	return job, nil
 }
 
-func (m *Manager) ListBySession(ctx context.Context, sessionID string) ([]*domains.CronJob, error) {
+// List returns cronjobs of one session, or all of them when sessionID is empty.
+func (m *Manager) List(ctx context.Context, sessionID string) ([]*domains.CronJob, error) {
 	sessionID = strings.TrimSpace(sessionID)
-	if sessionID == "" {
-		return nil, apperrors.ErrCronJobSessionMissing
-	}
 
-	jobs, err := m.cronJobRepo.ListBySession(ctx, sessionID)
+	jobs, err := m.cronJobRepo.List(ctx, sessionID)
 	if err != nil {
 		m.logError("list cronjobs failed", "err", err, "session_id", sessionID)
 		return nil, apperrors.ErrListCronJobsFailed

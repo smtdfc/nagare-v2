@@ -58,7 +58,7 @@ func TestCronJobWorker_RunOnceFiresDueJob(t *testing.T) {
 		t.Fatal("cronjob trigger was not published")
 	}
 
-	stored, err := manager.ListBySession(ctx, session.ID)
+	stored, err := manager.List(ctx, session.ID)
 	require.NoError(t, err)
 	require.Len(t, stored, 1)
 	require.NotNil(t, stored[0].LastRunTime)

@@ -59,10 +59,15 @@ func TestCronJobRepository_CreateGetListDelete(t *testing.T) {
 	require.NotNil(t, stored.NextRunTime)
 	assert.True(t, stored.NextRunTime.Equal(nextRun))
 
-	listed, err := repo.ListBySession(ctx, session.ID)
+	listed, err := repo.List(ctx, session.ID)
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
 	assert.Equal(t, entity.ID, listed[0].ID)
+
+	all, err := repo.List(ctx, "")
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	assert.Equal(t, entity.ID, all[0].ID)
 
 	require.NoError(t, repo.Delete(ctx, entity.ID))
 	_, err = repo.GetByID(ctx, entity.ID)

@@ -13,8 +13,8 @@ type CronJobService struct {
 	mapper     *mappers.CronJobMapper
 }
 
-func (s *CronJobService) ListBySession(ctx context.Context, sessionID string) (*rest.ListCronJobsResponse, error) {
-	jobs, err := s.cronJobMgr.ListBySession(ctx, sessionID)
+func (s *CronJobService) List(ctx context.Context, sessionID string) (*rest.ListCronJobsResponse, error) {
+	jobs, err := s.cronJobMgr.List(ctx, sessionID)
 	if err != nil {
 		return nil, err
 	}

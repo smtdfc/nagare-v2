@@ -13,9 +13,9 @@ type CronJob struct {
 	LastRunTime *time.Time `json:"lastRunTime"`
 }
 
-// List cronjobs of a session
+// List cronjobs, optionally filtered by the sessionId query parameter
 const (
-	ListCronJobsEndpoint = "/api/v1/sessions/:id/cronjobs"
+	ListCronJobsEndpoint = "/api/v1/cronjobs"
 	ListCronJobsMethod   = GET
 )
 
