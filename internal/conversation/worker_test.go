@@ -308,3 +308,63 @@ func TestWorker_StreamsChunksIncrementally(t *testing.T) {
 		}
 	}
 }
+
+func TestWorker_PersistsReasoningMessages(t *testing.T) {
+	providerServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		flusher, _ := w.(http.Flusher)
+		for _, event := range []string{
+			`data: {"type":"response.reasoning_text.delta","delta":"hmm "}` + "\n\n",
+			`data: {"type":"response.reasoning_text.delta","delta":"ok"}` + "\n\n",
+			`data: {"type":"response.output_text.delta","delta":"reply"}` + "\n\n",
+		} {
+			_, _ = fmt.Fprint(w, event)
+			flusher.Flush()
+		}
+	}))
+	t.Cleanup(providerServer.Close)
+
+	worker, bus, sessionMgr, _, _, provider, db := newTestWorker(t, providerServer.URL, 1)
+	session, err := sessionMgr.CreateUserSession(t.Context(), &domains.Session{
+		Title:             "Chat",
+		CurrentModel:      "test-model",
+		CurrentProviderID: provider.ID,
+	})
+	require.NoError(t, err)
+
+	chunks := make(chan queues.ConversationMessageChunk, 16)
+	go worker.conversationMessageQueue.Consume(t.Context(), func(chunk queues.ConversationMessageChunk) {
+		chunks <- chunk
+	})
+
+	worker.Do()
+	require.NoError(t, bus.Publish(eventbus.SendConversationMessageEvent, eventbus.Payload{
+		Data: eventbus.SendConversationMessage{
+			InvokeID:  "invoke-reasoning",
+			SessionID: session.ID,
+			Role:      eventbus.ConversationRoleUser,
+			Message:   []message.Message{message.NewTextMessage("question", message.User)},
+		},
+	}))
+
+	deadline := time.After(5 * time.Second)
+loop:
+	for {
+		select {
+		case chunk := <-chunks:
+			if chunk.Chunk.GetType() == message.AgentEnded {
+				break loop
+			}
+		case <-deadline:
+			t.Fatal("worker did not finish the invocation")
+		}
+	}
+
+	_, history, err := repositories.NewSessionRepository(db).GetByIDWithMessages(t.Context(), session.ID, nil, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, history, 3)
+	assert.Equal(t, "question", history[0].(*message.TextMessage).Content)
+	assert.Equal(t, message.Reasoning, history[1].GetType())
+	assert.Equal(t, "hmm ok", history[1].(*message.ReasoningMessage).Content)
+	assert.Equal(t, "reply", history[2].(*message.TextMessage).Content)
+}

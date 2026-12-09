@@ -107,6 +107,42 @@ func TestExecutor_Start_Stream(t *testing.T) {
 	assert.Len(t, state.Capture(), 1)
 }
 
+func TestExecutor_Start_PersistsAggregatedReasoning(t *testing.T) {
+	state := NewState()
+	adapter := &fakeAdapter{
+		turns: [][]message.Message{
+			{
+				message.NewReasoningMessage("Let me "),
+				message.NewReasoningMessage("think."),
+				message.NewTextMessage("42", message.Agent),
+			},
+		},
+	}
+	outputChan := make(messageutils.MessageChannel)
+	e := NewExecutor(execution.NewContext(context.Background()), logger.NewLogger()).
+		WithAdapter(adapter).
+		WithState(state).
+		WithConfig(&InvokeConfig{Model: "test-model"}).
+		WithChannel(outputChan)
+
+	go e.Start()
+	messages := make([]message.Message, 0)
+	for msg := range outputChan {
+		messages = append(messages, msg)
+	}
+
+	require.Len(t, messages, 5)
+	assert.Equal(t, message.Reasoning, messages[1].GetType())
+	assert.Equal(t, "Let me ", messages[1].(*message.ReasoningMessage).Content)
+	assert.Equal(t, "think.", messages[2].(*message.ReasoningMessage).Content)
+
+	captured := state.Capture()
+	require.Len(t, captured, 2)
+	assert.Equal(t, message.Reasoning, captured[0].GetType())
+	assert.Equal(t, "Let me think.", captured[0].(*message.ReasoningMessage).Content)
+	assert.Equal(t, "42", captured[1].(*message.TextMessage).Content)
+}
+
 func TestNewExecutor(t *testing.T) {
 	var ctx = execution.NewContext(context.Background())
 	e := NewExecutor(ctx, logger.NewLogger())

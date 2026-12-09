@@ -80,9 +80,10 @@ func TestOpenAIAdapter_toProviderMessage(t *testing.T) {
 		assert.Equal(t, "run the report", out.OfInputMessage.Content[0].OfInputText.Text)
 	})
 
-	t.Run("cronjob created notice stays out of provider input", func(t *testing.T) {
+	t.Run("client-only messages stay out of provider input", func(t *testing.T) {
 		assert.False(t, isModelInput(message.NewCronJobCreatedMessage("Ping", "* * * * *", nil)))
 		assert.False(t, isModelInput(message.NewToolPromoteMessage(nil)))
+		assert.False(t, isModelInput(message.NewReasoningMessage("thinking")))
 		assert.True(t, isModelInput(message.NewTextMessage("Hello", message.User)))
 	})
 

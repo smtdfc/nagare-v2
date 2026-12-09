@@ -21,10 +21,11 @@ type Executor struct {
 	outputChan messageutils.MessageChannel
 	adapter    modelprovider.Adapter
 
-	config      *InvokeConfig
-	state       *State
-	logger      *logger.Logger
-	textBuilder strings.Builder
+	config           *InvokeConfig
+	state            *State
+	logger           *logger.Logger
+	textBuilder      strings.Builder
+	reasoningBuilder strings.Builder
 }
 
 func (e *Executor) flushTextMessage() {
@@ -36,8 +37,20 @@ func (e *Executor) flushTextMessage() {
 	}
 }
 
+func (e *Executor) flushReasoningMessage() {
+	if e.reasoningBuilder.Len() > 0 {
+		e.state.AppendMessages([]message.Message{
+			message.NewReasoningMessage(e.reasoningBuilder.String()),
+		})
+		e.reasoningBuilder.Reset()
+	}
+}
+
 func (e *Executor) handleMessage(stream messageutils.MessageChannel) {
-	defer e.flushTextMessage()
+	defer func() {
+		e.flushTextMessage()
+		e.flushReasoningMessage()
+	}()
 
 	for {
 		select {
@@ -51,15 +64,20 @@ func (e *Executor) handleMessage(stream messageutils.MessageChannel) {
 
 			switch v := chunk.(type) {
 			case *message.TextMessage:
+				e.flushReasoningMessage()
 				e.textBuilder.WriteString(v.Content)
+			case *message.ReasoningMessage:
+				e.reasoningBuilder.WriteString(v.Content)
 			case *message.ToolCallMessage:
 				e.flushTextMessage()
+				e.flushReasoningMessage()
 				e.state.AppendMessages([]message.Message{
 					chunk,
 				})
 				e.state.ToolCalls = append(e.state.ToolCalls, *v)
 			default:
 				e.flushTextMessage()
+				e.flushReasoningMessage()
 				e.logger.Debug("message not persisted in state", "type", chunk.GetType())
 			}
 			select {

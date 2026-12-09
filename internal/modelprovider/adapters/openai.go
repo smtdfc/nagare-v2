@@ -106,10 +106,10 @@ func (o *OpenAIAdapter) toProviderMessage(msg message.Message) responses.Respons
 }
 
 // isModelInput reports whether a message belongs in the provider request.
-// Promotion and notice messages only exist for the client.
+// Promotion, notice and reasoning messages only exist for the client.
 func isModelInput(msg message.Message) bool {
 	switch msg.(type) {
-	case *message.ToolPromoteMessage, *message.CronJobCreatedMessage:
+	case *message.ToolPromoteMessage, *message.CronJobCreatedMessage, *message.ReasoningMessage:
 		return false
 	default:
 		return true
