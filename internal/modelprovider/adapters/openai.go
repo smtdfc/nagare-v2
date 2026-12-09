@@ -137,6 +137,22 @@ func (o *OpenAIAdapter) TransformToolDeclarations(tools []base.ITool[any, any]) 
 	return toolParams, nil
 }
 
+func reasoningItemText(item responses.ResponseOutputItemUnion) string {
+	reasoning := item.AsReasoning()
+
+	var builder strings.Builder
+	for _, part := range reasoning.Summary {
+		builder.WriteString(part.Text)
+	}
+	if builder.Len() == 0 {
+		for _, part := range reasoning.Content {
+			builder.WriteString(part.Text)
+		}
+	}
+
+	return builder.String()
+}
+
 // Invoke implements [Adapter].
 func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, config *InvokeConfig) (messageutils.MessageChannel, error) {
 	outputChannel := make(chan message.Message)
@@ -174,6 +190,8 @@ func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, co
 			TopP:        param.NewOpt(0.9),
 		})
 
+		seenReasoning := make(map[int64]bool)
+
 		for stream.Next() {
 			event := stream.Current()
 			switch event.Type {
@@ -189,13 +207,21 @@ func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, co
 				// })
 				outputChannel <- message.NewResponseFailedMessage(err.Message)
 			case "response.output_item.done":
-				if event.AsResponseOutputItemAdded().Item.Type == "function_call" {
-					item := event.AsResponseOutputItemAdded().Item
+				done := event.AsResponseOutputItemDone()
+				item := done.Item
+				switch item.Type {
+				case "function_call":
 					outputChannel <- message.NewToolCallMessage(
 						item.CallID,
 						item.Name,
 						item.Arguments.OfString,
 					)
+				case "reasoning":
+					if !seenReasoning[done.OutputIndex] {
+						if text := reasoningItemText(item); text != "" {
+							outputChannel <- message.NewReasoningMessage(text)
+						}
+					}
 				}
 
 			case "response.output_text.delta":
@@ -206,8 +232,10 @@ func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, co
 					)
 				}
 
-			case "response.reasoning_text.delta":
+			case "response.reasoning_text.delta",
+				"response.reasoning_summary_text.delta":
 				if event.Delta != "" {
+					seenReasoning[event.OutputIndex] = true
 					outputChannel <- message.NewReasoningMessage(
 						event.Delta,
 					)

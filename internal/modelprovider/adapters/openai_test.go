@@ -138,6 +138,61 @@ func TestOpenAIAdapter_Invoke_StreamsEvents(t *testing.T) {
 	assert.Equal(t, "{}", toolCall.RawArguments)
 }
 
+func TestOpenAIAdapter_Invoke_ReasoningSummaryDeltas(t *testing.T) {
+	events := []string{
+		`{"type":"response.reasoning_summary_text.delta","output_index":0,"delta":"Plan "}`,
+		`{"type":"response.reasoning_summary_text.delta","output_index":0,"delta":"steps"}`,
+		`{"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Plan steps"}]}}`,
+		`{"type":"response.output_text.delta","delta":"done"}`,
+	}
+	server := newSSEServer(t, http.StatusOK, events)
+	adp := NewOpenAIAdapter(server.URL, "test-key", logger.NewLogger())
+
+	channel, err := adp.Invoke(
+		context.Background(),
+		[]message.Message{message.NewTextMessage("question", message.User)},
+		&InvokeConfig{Model: "test-model"},
+	)
+	require.NoError(t, err)
+
+	got := make([]message.Message, 0)
+	for msg := range channel {
+		got = append(got, msg)
+	}
+
+	require.Len(t, got, 3)
+	assert.Equal(t, message.Reasoning, got[0].GetType())
+	assert.Equal(t, "Plan ", got[0].(*message.ReasoningMessage).Content)
+	assert.Equal(t, "steps", got[1].(*message.ReasoningMessage).Content)
+	assert.Equal(t, "done", got[2].(*message.TextMessage).Content)
+}
+
+func TestOpenAIAdapter_Invoke_ReasoningItemDoneFallback(t *testing.T) {
+	events := []string{
+		`{"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"full thinking"}]}}`,
+		`{"type":"response.output_text.delta","delta":"done"}`,
+	}
+	server := newSSEServer(t, http.StatusOK, events)
+	adp := NewOpenAIAdapter(server.URL, "test-key", logger.NewLogger())
+
+	channel, err := adp.Invoke(
+		context.Background(),
+		[]message.Message{message.NewTextMessage("question", message.User)},
+		&InvokeConfig{Model: "test-model"},
+	)
+	require.NoError(t, err)
+
+	got := make([]message.Message, 0)
+	for msg := range channel {
+		got = append(got, msg)
+	}
+
+	require.Len(t, got, 2)
+	assert.Equal(t, message.Reasoning, got[0].GetType())
+	assert.Equal(t, "full thinking", got[0].(*message.ReasoningMessage).Content)
+	assert.Equal(t, "done", got[1].(*message.TextMessage).Content)
+}
+
 func TestOpenAIAdapter_Invoke_ResponseFailedEvent(t *testing.T) {
 	events := []string{
 		`{"type":"response.failed","response":{"error":{"code":"server_error","message":"provider failed"}}}`,
