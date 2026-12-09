@@ -3,6 +3,7 @@ package rest
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
@@ -25,5 +26,5 @@ func TestGetHistoryResponseJSON(t *testing.T) {
 	text := message.NewTextMessage("hello", message.User)
 	payload, err := json.Marshal(&GetHistoryResponse{Messages: []message.Message{text}})
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"messages":[{"id":"`+text.ID+`","invoke_id":"","type":"text","content":"hello","role":"user"}]}`, string(payload))
+	assert.JSONEq(t, `{"messages":[{"id":"`+text.ID+`","invoke_id":"","created_at":"`+text.GetCreatedAt().Format(time.RFC3339Nano)+`","type":"text","content":"hello","role":"user"}]}`, string(payload))
 }

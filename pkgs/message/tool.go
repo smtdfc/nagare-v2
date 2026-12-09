@@ -1,6 +1,10 @@
 package message
 
-import "github.com/google/uuid"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 const (
 	ToolCall       MessageType = "ToolCall"
@@ -9,9 +13,10 @@ const (
 )
 
 type ToolCallMessage struct {
-	ID       string      `json:"id"`
-	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type" go2ts:"value='ToolCall'"`
+	ID        string      `json:"id"`
+	InvokeID  string      `json:"invoke_id"`
+	CreatedAt time.Time   `json:"created_at"`
+	Type      MessageType `json:"type" go2ts:"value='ToolCall'"`
 
 	CallID       string `json:"call_id"`
 	Name         string `json:"name"`
@@ -20,6 +25,10 @@ type ToolCallMessage struct {
 
 func (t *ToolCallMessage) GetID() string {
 	return t.ID
+}
+
+func (t *ToolCallMessage) GetCreatedAt() time.Time {
+	return t.CreatedAt
 }
 
 func (t *ToolCallMessage) GetType() MessageType {
@@ -36,9 +45,10 @@ func (t *ToolCallMessage) SetInvokeID(s string) {
 
 func NewToolCallMessage(callID, name, rawArgs string) *ToolCallMessage {
 	return &ToolCallMessage{
-		ID:       uuid.New().String(),
-		InvokeID: "",
-		Type:     ToolCall,
+		ID:        uuid.New().String(),
+		InvokeID:  "",
+		CreatedAt: time.Now(),
+		Type:      ToolCall,
 
 		CallID:       callID,
 		Name:         name,
@@ -47,9 +57,10 @@ func NewToolCallMessage(callID, name, rawArgs string) *ToolCallMessage {
 }
 
 type ToolCallResultMessage struct {
-	ID       string      `json:"id"`
-	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type" go2ts:"value='ToolCallResult'"`
+	ID        string      `json:"id"`
+	InvokeID  string      `json:"invoke_id"`
+	CreatedAt time.Time   `json:"created_at"`
+	Type      MessageType `json:"type" go2ts:"value='ToolCallResult'"`
 
 	CallID  string `json:"call_id"`
 	Name    string `json:"name"`
@@ -59,6 +70,10 @@ type ToolCallResultMessage struct {
 
 func (t *ToolCallResultMessage) GetID() string {
 	return t.ID
+}
+
+func (t *ToolCallResultMessage) GetCreatedAt() time.Time {
+	return t.CreatedAt
 }
 
 func (t *ToolCallResultMessage) GetType() MessageType {
@@ -75,9 +90,10 @@ func (t *ToolCallResultMessage) SetInvokeID(id string) {
 
 func NewToolCallResultMessage(callID, name, result string, isError bool) *ToolCallResultMessage {
 	return &ToolCallResultMessage{
-		ID:       uuid.New().String(),
-		InvokeID: "",
-		Type:     ToolCallResult,
+		ID:        uuid.New().String(),
+		InvokeID:  "",
+		CreatedAt: time.Now(),
+		Type:      ToolCallResult,
 
 		CallID:  callID,
 		Name:    name,
@@ -87,14 +103,19 @@ func NewToolCallResultMessage(callID, name, result string, isError bool) *ToolCa
 }
 
 type ToolPromoteMessage struct {
-	ID       string      `json:"id"`
-	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type" go2ts:"value='ToolPromote'"`
-	Tools    []string    `json:"tools"`
+	ID        string      `json:"id"`
+	InvokeID  string      `json:"invoke_id"`
+	CreatedAt time.Time   `json:"created_at"`
+	Type      MessageType `json:"type" go2ts:"value='ToolPromote'"`
+	Tools     []string    `json:"tools"`
 }
 
 func (m *ToolPromoteMessage) GetID() string {
 	return m.ID
+}
+
+func (m *ToolPromoteMessage) GetCreatedAt() time.Time {
+	return m.CreatedAt
 }
 
 func (m *ToolPromoteMessage) GetType() MessageType {
@@ -111,8 +132,9 @@ func (m *ToolPromoteMessage) SetInvokeID(invokeID string) {
 
 func NewToolPromoteMessage(tools []string) *ToolPromoteMessage {
 	return &ToolPromoteMessage{
-		ID:    uuid.New().String(),
-		Type:  ToolPromote,
-		Tools: tools,
+		ID:        uuid.New().String(),
+		CreatedAt: time.Now(),
+		Type:      ToolPromote,
+		Tools:     tools,
 	}
 }

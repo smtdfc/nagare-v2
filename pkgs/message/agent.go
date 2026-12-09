@@ -1,6 +1,10 @@
 package message
 
-import "github.com/google/uuid"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 const (
 	AgentStarted         MessageType = "AgentStarted"
@@ -9,14 +13,20 @@ const (
 )
 
 type AgentStartedMessage struct {
-	ID       string      `json:"id"`
-	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type" go2ts:"value='AgentStarted'"`
+	ID        string      `json:"id"`
+	InvokeID  string      `json:"invoke_id"`
+	CreatedAt time.Time   `json:"created_at"`
+	Type      MessageType `json:"type" go2ts:"value='AgentStarted'"`
 }
 
 // GetID implements [Message].
 func (a *AgentStartedMessage) GetID() string {
 	return a.ID
+}
+
+// GetCreatedAt implements [Message].
+func (a *AgentStartedMessage) GetCreatedAt() time.Time {
+	return a.CreatedAt
 }
 
 // GetInvokeID implements [Message].
@@ -36,15 +46,17 @@ func (a *AgentStartedMessage) SetInvokeID(id string) {
 
 func NewAgentStartedMessage() *AgentStartedMessage {
 	return &AgentStartedMessage{
-		ID:       uuid.New().String(),
-		Type:     AgentStarted,
-		InvokeID: "",
+		ID:        uuid.New().String(),
+		Type:      AgentStarted,
+		InvokeID:  "",
+		CreatedAt: time.Now(),
 	}
 }
 
 type AgentEndedMessage struct {
 	ID          string      `json:"id"`
 	InvokeID    string      `json:"invoke_id"`
+	CreatedAt   time.Time   `json:"created_at"`
 	Type        MessageType `json:"type" go2ts:"value='AgentEnded'"`
 	IsSuccess   bool        `json:"is_success"`
 	Error       string      `json:"error"`
@@ -54,6 +66,11 @@ type AgentEndedMessage struct {
 // GetID implements [Message].
 func (a *AgentEndedMessage) GetID() string {
 	return a.ID
+}
+
+// GetCreatedAt implements [Message].
+func (a *AgentEndedMessage) GetCreatedAt() time.Time {
+	return a.CreatedAt
 }
 
 // GetInvokeID implements [Message].
@@ -79,6 +96,7 @@ func NewAgentEndedMessage(
 	return &AgentEndedMessage{
 		ID:          uuid.New().String(),
 		InvokeID:    "",
+		CreatedAt:   time.Now(),
 		Type:        AgentEnded,
 		IsSuccess:   isSuccess,
 		ExecuteTime: executeTime,
@@ -87,15 +105,21 @@ func NewAgentEndedMessage(
 }
 
 type AgentInvocationErrorMessage struct {
-	ID       string      `json:"id"`
-	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type" go2ts:"value='AgentInvocationError'"`
-	Error    string      `json:"error"`
+	ID        string      `json:"id"`
+	InvokeID  string      `json:"invoke_id"`
+	CreatedAt time.Time   `json:"created_at"`
+	Type      MessageType `json:"type" go2ts:"value='AgentInvocationError'"`
+	Error     string      `json:"error"`
 }
 
 // GetID implements [Message].
 func (a *AgentInvocationErrorMessage) GetID() string {
 	return a.ID
+}
+
+// GetCreatedAt implements [Message].
+func (a *AgentInvocationErrorMessage) GetCreatedAt() time.Time {
+	return a.CreatedAt
 }
 
 // GetInvokeID implements [Message].
@@ -115,9 +139,10 @@ func (a *AgentInvocationErrorMessage) SetInvokeID(id string) {
 
 func NewAgentInvocationErrorMessage(err string) *AgentInvocationErrorMessage {
 	return &AgentInvocationErrorMessage{
-		ID:       uuid.New().String(),
-		InvokeID: "",
-		Type:     AgentInvocationError,
-		Error:    err,
+		ID:        uuid.New().String(),
+		InvokeID:  "",
+		CreatedAt: time.Now(),
+		Type:      AgentInvocationError,
+		Error:     err,
 	}
 }

@@ -12,14 +12,19 @@ const (
 )
 
 type CronJobTriggerMessage struct {
-	ID       string      `json:"id"`
-	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type" go2ts:"value='CronJobTrigger'"`
-	Prompt   string      `json:"prompt"`
+	ID        string      `json:"id"`
+	InvokeID  string      `json:"invoke_id"`
+	CreatedAt time.Time   `json:"created_at"`
+	Type      MessageType `json:"type" go2ts:"value='CronJobTrigger'"`
+	Prompt    string      `json:"prompt"`
 }
 
 func (c *CronJobTriggerMessage) GetID() string {
 	return c.ID
+}
+
+func (c *CronJobTriggerMessage) GetCreatedAt() time.Time {
+	return c.CreatedAt
 }
 
 func (c *CronJobTriggerMessage) GetInvokeID() string {
@@ -36,16 +41,18 @@ func (c *CronJobTriggerMessage) SetInvokeID(id string) {
 
 func NewCronJobTriggerMessage(prompt string) *CronJobTriggerMessage {
 	return &CronJobTriggerMessage{
-		ID:       uuid.New().String(),
-		InvokeID: "",
-		Type:     CronJobTrigger,
-		Prompt:   prompt,
+		ID:        uuid.New().String(),
+		InvokeID:  "",
+		CreatedAt: time.Now(),
+		Type:      CronJobTrigger,
+		Prompt:    prompt,
 	}
 }
 
 type CronJobCreatedMessage struct {
 	ID          string      `json:"id"`
 	InvokeID    string      `json:"invoke_id"`
+	CreatedAt   time.Time   `json:"created_at"`
 	Type        MessageType `json:"type" go2ts:"value='CronJobCreated'"`
 	Name        string      `json:"name"`
 	CronExpr    string      `json:"cron_expr"`
@@ -54,6 +61,10 @@ type CronJobCreatedMessage struct {
 
 func (c *CronJobCreatedMessage) GetID() string {
 	return c.ID
+}
+
+func (c *CronJobCreatedMessage) GetCreatedAt() time.Time {
+	return c.CreatedAt
 }
 
 func (c *CronJobCreatedMessage) GetInvokeID() string {
@@ -72,6 +83,7 @@ func NewCronJobCreatedMessage(name, cronExpr string, nextRunTime *time.Time) *Cr
 	return &CronJobCreatedMessage{
 		ID:          uuid.New().String(),
 		InvokeID:    "",
+		CreatedAt:   time.Now(),
 		Type:        CronJobCreated,
 		Name:        name,
 		CronExpr:    cronExpr,

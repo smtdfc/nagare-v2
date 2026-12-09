@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/smtdfc/nagare/core/datastore/database"
 	"github.com/smtdfc/nagare/core/datastore/database/models"
@@ -47,6 +48,29 @@ func TestMessageRepository_CreateBatchAndDecode(t *testing.T) {
 	assert.Equal(t, "hello", decoded[0].(*message.TextMessage).Content)
 	assert.Equal(t, message.Reasoning, decoded[1].GetType())
 	assert.Equal(t, "thinking", decoded[1].(*message.ReasoningMessage).Content)
+}
+
+func TestMessageRepository_InterleavedWritesKeepCreationOrder(t *testing.T) {
+	repo, sessionRepo, sessionID := newMessageTestRepository(t)
+	ctx := context.Background()
+
+	question := message.NewTextMessage("question", message.User)
+	time.Sleep(time.Millisecond)
+	notice := message.NewCronJobCreatedMessage("Morning report", "0 9 * * *", nil)
+	time.Sleep(time.Millisecond)
+	reply := message.NewTextMessage("scheduled", message.Agent)
+
+	// The notice is persisted while the invocation still runs, while the
+	// question and the reply are only persisted once it finishes.
+	require.NoError(t, repo.CreateBatch(ctx, sessionID, []message.Message{notice}))
+	require.NoError(t, repo.CreateBatch(ctx, sessionID, []message.Message{question, reply}))
+
+	_, history, err := sessionRepo.GetByIDWithMessages(ctx, sessionID, nil, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, history, 3)
+	assert.Equal(t, "question", history[0].(*message.TextMessage).Content)
+	assert.Equal(t, message.CronJobCreated, history[1].GetType())
+	assert.Equal(t, "scheduled", history[2].(*message.TextMessage).Content)
 }
 
 func TestMessageRepository_RoundTripsToolCallAndResult(t *testing.T) {

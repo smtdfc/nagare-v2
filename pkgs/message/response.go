@@ -1,18 +1,27 @@
 package message
 
-import "github.com/google/uuid"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 const ResponseFailed MessageType = "ResponseFailed"
 
 type ResponseFailedMessage struct {
-	ID       string      `json:"id"`
-	InvokeID string      `json:"invoke_id"`
-	Type     MessageType `json:"type" go2ts:"value='ResponseFailed'"`
-	Error    string      `json:"error"`
+	ID        string      `json:"id"`
+	InvokeID  string      `json:"invoke_id"`
+	CreatedAt time.Time   `json:"created_at"`
+	Type      MessageType `json:"type" go2ts:"value='ResponseFailed'"`
+	Error     string      `json:"error"`
 }
 
 func (r *ResponseFailedMessage) GetID() string {
 	return r.ID
+}
+
+func (r *ResponseFailedMessage) GetCreatedAt() time.Time {
+	return r.CreatedAt
 }
 
 func (r *ResponseFailedMessage) GetType() MessageType {
@@ -29,9 +38,10 @@ func (r *ResponseFailedMessage) SetInvokeID(s string) {
 
 func NewResponseFailedMessage(err string) *ResponseFailedMessage {
 	return &ResponseFailedMessage{
-		ID:       uuid.New().String(),
-		InvokeID: "",
-		Type:     ResponseFailed,
-		Error:    err,
+		ID:        uuid.New().String(),
+		InvokeID:  "",
+		CreatedAt: time.Now(),
+		Type:      ResponseFailed,
+		Error:     err,
 	}
 }

@@ -3,12 +3,14 @@
 export interface AgentStartedMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "AgentStarted";
 }
 
 export interface AgentEndedMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "AgentEnded";
   is_success: boolean;
   error: string;
@@ -18,6 +20,7 @@ export interface AgentEndedMessage {
 export interface AgentInvocationErrorMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "AgentInvocationError";
   error: string;
 }
@@ -25,6 +28,7 @@ export interface AgentInvocationErrorMessage {
 export interface CronJobTriggerMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "CronJobTrigger";
   prompt: string;
 }
@@ -32,6 +36,7 @@ export interface CronJobTriggerMessage {
 export interface CronJobCreatedMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "CronJobCreated";
   name: string;
   cron_expr: string;
@@ -41,6 +46,7 @@ export interface CronJobCreatedMessage {
 export interface HumanApprovalRequestMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "HumanApprovalRequest";
   request_id: string;
   prompt: string;
@@ -54,6 +60,7 @@ export type MessageType = "AgentStarted" | "AgentEnded" | "AgentInvocationError"
 export interface ReasoningMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "Reasoning";
   content: string;
 }
@@ -61,6 +68,7 @@ export interface ReasoningMessage {
 export interface ResponseFailedMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "ResponseFailed";
   error: string;
 }
@@ -70,6 +78,7 @@ export type Role = "user" | "agent" | "system";
 export interface TextMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "text";
   content: string;
   role: Role;
@@ -78,6 +87,7 @@ export interface TextMessage {
 export interface ToolCallMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "ToolCall";
   call_id: string;
   name: string;
@@ -87,6 +97,7 @@ export interface ToolCallMessage {
 export interface ToolCallResultMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "ToolCallResult";
   call_id: string;
   name: string;
@@ -97,6 +108,7 @@ export interface ToolCallResultMessage {
 export interface ToolPromoteMessage {
   id: string;
   invoke_id: string;
+  created_at: string;
   "type": "ToolPromote";
   tools: string[];
 }

@@ -3,6 +3,7 @@ package websocket
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
@@ -54,7 +55,7 @@ func TestConversationMessagePayloadJSON(t *testing.T) {
 	raw, err := json.Marshal(original)
 	require.NoError(t, err)
 
-	assert.JSONEq(t, `{"event":"conversation:message","request_id":"invoke-1","data":{"message":{"id":"`+msg.GetID()+`","invoke_id":"invoke-1","type":"text","content":"hi","role":"user"}}}`, string(raw))
+	assert.JSONEq(t, `{"event":"conversation:message","request_id":"invoke-1","data":{"message":{"id":"`+msg.GetID()+`","invoke_id":"invoke-1","created_at":"`+msg.GetCreatedAt().Format(time.RFC3339Nano)+`","type":"text","content":"hi","role":"user"}}}`, string(raw))
 }
 
 func TestEventConstants(t *testing.T) {

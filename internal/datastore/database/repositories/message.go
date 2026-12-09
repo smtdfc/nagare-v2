@@ -100,11 +100,19 @@ func (m *MessageRepository) CreateBatch(ctx context.Context, sessionID string, m
 
 	base := time.Now()
 	return m.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		previous := time.Time{}
 		for i := range rows {
 			rows[i].SessionID = sessionID
-			timestamp := base.Add(time.Duration(i) * time.Microsecond)
+			timestamp := messages[i].GetCreatedAt().Truncate(time.Microsecond)
+			if timestamp.IsZero() {
+				timestamp = base
+			}
+			if !timestamp.After(previous) {
+				timestamp = previous.Add(time.Microsecond)
+			}
 			rows[i].CreatedAt = timestamp
 			rows[i].UpdatedAt = timestamp
+			previous = timestamp
 		}
 
 		_, err := tx.NewInsert().Model(&rows).Exec(ctx)

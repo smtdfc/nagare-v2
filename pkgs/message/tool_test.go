@@ -3,6 +3,7 @@ package message_test
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
@@ -46,7 +47,7 @@ func TestToolCallResultMessageJSON(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.JSONEq(t,
-		`{"id":"`+m.GetID()+`","invoke_id":"","type":"ToolCallResult","call_id":"call-1","name":"lookup","result":"{\"answer\":\"42\"}","is_error":true}`,
+		`{"id":"`+m.GetID()+`","invoke_id":"","created_at":"`+m.CreatedAt.Format(time.RFC3339Nano)+`","type":"ToolCallResult","call_id":"call-1","name":"lookup","result":"{\"answer\":\"42\"}","is_error":true}`,
 		string(raw),
 	)
 }
