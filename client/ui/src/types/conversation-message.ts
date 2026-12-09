@@ -1,32 +1,20 @@
-import {
+import type {
   AgentEndedMessage,
   AgentInvocationErrorMessage,
   AgentStartedMessage,
   CronJobCreatedMessage,
   HumanApprovalRequestMessage,
+  MessageType,
   ReasoningMessage,
   ResponseFailedMessage,
+  Role,
   TextMessage,
   ToolCallMessage,
   ToolCallResultMessage,
   ToolPromoteMessage,
 } from "@nagare-app/message";
 
-export type MessageType =
-  | "text"
-  | "Reasoning"
-  | "reasoning"
-  | "AgentStarted"
-  | "AgentEnded"
-  | "AgentInvocationError"
-  | "ToolCall"
-  | "ToolCallResult"
-  | "ToolPromote"
-  | "ResponseFailed"
-  | "HumanApprovalRequest"
-  | "CronJobCreated";
-
-export type Role = "user" | "agent" | "system";
+export type { MessageType, Role };
 
 export type ConversationMessage = {
   type: MessageType;

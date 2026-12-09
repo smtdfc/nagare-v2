@@ -48,7 +48,7 @@ export const ChatAgentMessage = memo(function ChatAgentMessage({
     );
   }
 
-  if (message.type === "Reasoning" || message.type === "reasoning") {
+  if (message.type === "Reasoning") {
     return (
       <ChatReasoningMessage
         text={String(fields.content ?? "")}

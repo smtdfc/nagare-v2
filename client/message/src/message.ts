@@ -46,7 +46,10 @@ export interface HumanApprovalRequestMessage {
   prompt: string;
 }
 
-export type MessageType = string;
+/**
+ * Message type values must stay const so the generated TypeScript union includes them.
+ */
+export type MessageType = "AgentStarted" | "AgentEnded" | "AgentInvocationError" | "CronJobTrigger" | "CronJobCreated" | "HumanApprovalRequest" | "Reasoning" | "ResponseFailed" | "text" | "ToolCall" | "ToolCallResult" | "ToolPromote";
 
 export interface ReasoningMessage {
   id: string;
@@ -62,7 +65,7 @@ export interface ResponseFailedMessage {
   error: string;
 }
 
-export type Role = string;
+export type Role = "user" | "agent" | "system";
 
 export interface TextMessage {
   id: string;
