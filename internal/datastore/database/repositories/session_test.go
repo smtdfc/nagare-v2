@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/smtdfc/nagare/core/datastore/database"
 	"github.com/smtdfc/nagare/core/datastore/database/models"
@@ -144,6 +145,38 @@ func TestSessionRepository_GetRecentMessagesReturnsChronologicalTail(t *testing.
 	empty, err := sessionRepo.GetRecentMessages(ctx, session.ID, 0)
 	require.NoError(t, err)
 	assert.Nil(t, empty)
+}
+
+func TestSessionRepository_GetRecentMessagesKeepsPromotedTools(t *testing.T) {
+	sessionRepo, db := newSessionTestRepository(t)
+	ctx := context.Background()
+	session := &domains.Session{Title: "Chat", Type: domains.UserSession}
+	require.NoError(t, sessionRepo.Create(ctx, session))
+
+	messageRepo := NewMessageRepository(db)
+	promoted := []message.Message{
+		message.NewTextMessage("old", message.User),
+		message.NewToolPromoteMessage([]string{"read_file"}),
+	}
+	require.NoError(t, messageRepo.CreateBatch(ctx, session.ID, promoted))
+
+	time.Sleep(time.Millisecond)
+
+	recent := make([]message.Message, 5)
+	for i := range recent {
+		recent[i] = message.NewTextMessage(fmt.Sprintf("message-%d", i), message.User)
+	}
+	require.NoError(t, messageRepo.CreateBatch(ctx, session.ID, recent))
+
+	got, err := sessionRepo.GetRecentMessages(ctx, session.ID, 3)
+	require.NoError(t, err)
+	require.Len(t, got, 4, "promoted tools must survive the recent window")
+
+	promote, ok := got[0].(*message.ToolPromoteMessage)
+	require.True(t, ok)
+	assert.Equal(t, []string{"read_file"}, promote.Tools)
+	assert.Equal(t, "message-2", got[1].(*message.TextMessage).Content)
+	assert.Equal(t, "message-4", got[3].(*message.TextMessage).Content)
 }
 
 func TestSessionRepository_MapTypes(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"sort"
 	"time"
 
 	"github.com/google/uuid"
@@ -136,9 +137,9 @@ func (m *SessionRepository) GetRecentMessages(ctx context.Context, sessionID str
 		return nil, nil
 	}
 
-	var rows []*models.Message
+	var recent []*models.Message
 	err := m.db.NewSelect().
-		Model(&rows).
+		Model(&recent).
 		Where("session = ?", sessionID).
 		OrderExpr("created_at DESC").
 		Limit(int64(limit)).
@@ -147,11 +148,46 @@ func (m *SessionRepository) GetRecentMessages(ctx context.Context, sessionID str
 		return nil, err
 	}
 
-	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
-		rows[i], rows[j] = rows[j], rows[i]
+	var promoted []*models.Message
+	err = m.db.NewSelect().
+		Model(&promoted).
+		Where("session = ?", sessionID).
+		Where("type = ?", string(message.ToolPromote)).
+		Scan(ctx)
+	if err != nil {
+		return nil, err
 	}
 
-	return DecodeMessages(rows)
+	return DecodeMessages(mergeMessageRows(recent, promoted))
+}
+
+// mergeMessageRows unions the recent window with promoted tool messages, which
+// must survive the window or the session loses tools discovered earlier.
+func mergeMessageRows(groups ...[]*models.Message) []*models.Message {
+	total := 0
+	for _, group := range groups {
+		total += len(group)
+	}
+
+	seen := make(map[string]struct{}, total)
+	rows := make([]*models.Message, 0, total)
+	for _, group := range groups {
+		for _, row := range group {
+			if _, ok := seen[row.ID]; ok {
+				continue
+			}
+			seen[row.ID] = struct{}{}
+			rows = append(rows, row)
+		}
+	}
+
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].CreatedAt.Equal(rows[j].CreatedAt) {
+			return rows[i].ID < rows[j].ID
+		}
+		return rows[i].CreatedAt.Before(rows[j].CreatedAt)
+	})
+	return rows
 }
 
 func (m *SessionRepository) ListByType(ctx context.Context, sessionType domains.SessionType) ([]*domains.Session, error) {

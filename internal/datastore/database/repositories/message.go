@@ -52,8 +52,12 @@ func decodeMessage(model *models.Message) (message.Message, error) {
 		msg = &message.ToolCallMessage{}
 	case message.ToolCallResult:
 		msg = &message.ToolCallResultMessage{}
+	case message.ToolPromote:
+		msg = &message.ToolPromoteMessage{}
 	case message.Reasoning:
 		msg = &message.ReasoningMessage{}
+	case message.HumanApprovalRequest:
+		msg = &message.HumanApprovalRequestMessage{}
 	default:
 		return nil, fmt.Errorf("unknown message type %q", model.Type)
 	}
