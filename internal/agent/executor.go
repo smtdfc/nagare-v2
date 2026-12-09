@@ -8,6 +8,7 @@ import (
 	"github.com/smtdfc/nagare/core/execution"
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
 	modelprovider "github.com/smtdfc/nagare/core/modelprovider/adapters"
+	"github.com/smtdfc/nagare/core/tool"
 	"github.com/smtdfc/nagare/core/tool/base"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
@@ -70,19 +71,37 @@ func (e *Executor) handleMessage(stream messageutils.MessageChannel) {
 	}
 }
 
+func (e *Executor) collectTools() []base.ITool[any, any] {
+	if e.ctx.ToolMgr == nil {
+		return nil
+	}
+
+	promoted := make([]string, 0)
+	for _, msg := range e.state.Capture() {
+		promote, ok := msg.(*message.ToolPromoteMessage)
+		if !ok {
+			continue
+		}
+		promoted = append(promoted, promote.Tools...)
+	}
+
+	return e.ctx.ToolMgr.GetRegistry().GetAvailableTools(promoted)
+}
+
 func (e *Executor) startTurn() error {
 	if e.state.loopCount >= maxIteration {
 		return errors.ErrAgentLoopMaxIterations
 	}
 
-	tools := make([]base.ITool[any, any], 0)
-	if e.ctx.ToolMgr != nil {
-		tools = e.ctx.ToolMgr.GetRegistry().GetToolList()
+	inputs := e.state.Capture()
+	if e.config.SystemPrompt != "" {
+		system := message.NewTextMessage(e.config.SystemPrompt, message.System)
+		inputs = append([]message.Message{system}, inputs...)
 	}
 
-	stream, err := e.adapter.Invoke(e.ctx, e.state.Capture(), &modelprovider.InvokeConfig{
+	stream, err := e.adapter.Invoke(e.ctx, inputs, &modelprovider.InvokeConfig{
 		Model: e.config.Model,
-		Tools: tools,
+		Tools: e.collectTools(),
 	})
 	if err != nil {
 		return err
@@ -174,9 +193,24 @@ func (e *Executor) executeTools() {
 
 				e.outputChan <- toolResultMessage
 				e.state.AppendMessages([]message.Message{toolResultMessage})
+
+				if call.Name == tool.FindToolsName && isSuccess {
+					e.promoteTools(result)
+				}
 			}
 		}
 	}
+}
+
+func (e *Executor) promoteTools(result string) {
+	names := tool.ParseToolSearchResult(result)
+	if len(names) == 0 {
+		return
+	}
+
+	promote := message.NewToolPromoteMessage(names)
+	e.state.AppendMessages([]message.Message{promote})
+	e.outputChan <- promote
 }
 
 func (e *Executor) WithChannel(channel messageutils.MessageChannel) *Executor {

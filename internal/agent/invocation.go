@@ -9,7 +9,8 @@ import (
 )
 
 type InvokeConfig struct {
-	Model string
+	Model        string
+	SystemPrompt string
 }
 
 func (a *Agent) Invoke(ctx *execution.Context, adapter adapters.Adapter, inputs []message.Message, config *InvokeConfig) (messageutils.MessageChannel, error) {

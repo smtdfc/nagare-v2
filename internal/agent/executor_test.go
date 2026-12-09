@@ -11,6 +11,7 @@ import (
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
 	"github.com/smtdfc/nagare/core/modelprovider/adapters"
 	"github.com/smtdfc/nagare/core/tool"
+	"github.com/smtdfc/nagare/core/tool/base"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
@@ -244,6 +245,84 @@ func TestExecutor_PassesToolsToAdapter(t *testing.T) {
 
 	require.Len(t, adapter.seenTools, 1)
 	assert.NotNil(t, adapter.seenTools[0])
+}
+
+func TestExecutor_Start_PrependsSystemPrompt(t *testing.T) {
+	state := NewState()
+	adapter := &fakeAdapter{
+		turns: [][]message.Message{{message.NewTextMessage("final", message.Agent)}},
+	}
+	outputChan := make(messageutils.MessageChannel)
+	e := NewExecutor(execution.NewContext(context.Background()), logger.NewLogger()).
+		WithAdapter(adapter).
+		WithState(state).
+		WithConfig(&InvokeConfig{Model: "test-model", SystemPrompt: "you are nagare"}).
+		WithChannel(outputChan)
+
+	go e.Start()
+	for range outputChan {
+	}
+
+	calls := adapter.CallInputs()
+	require.Len(t, calls, 1)
+	require.NotEmpty(t, calls[0])
+	system, ok := calls[0][0].(*message.TextMessage)
+	require.True(t, ok, "first input must be the system prompt")
+	assert.Equal(t, message.System, system.Role)
+	assert.Equal(t, "you are nagare", system.Content)
+}
+
+func TestExecutor_Start_PromotesSearchedTools(t *testing.T) {
+	toolMgr := tool.NewToolManager()
+	toolMgr.GetRegistry().Register(
+		&stubTool{
+			name:          tool.FindToolsName,
+			executeResult: `{"tools":[{"name":"read_file","description":"","categories":[]}]}`,
+		},
+		false,
+	)
+
+	state := NewState()
+	adapter := &toolRecordingAdapter{
+		turns: [][]message.Message{
+			{message.NewToolCallMessage("call-1", tool.FindToolsName, `{"categories":["filesystem"]}`)},
+			{message.NewTextMessage("final", message.Agent)},
+		},
+	}
+	outputChan := make(messageutils.MessageChannel)
+	e := NewExecutor(execution.NewContext(context.Background()).WithToolManager(toolMgr), logger.NewLogger()).
+		WithAdapter(adapter).
+		WithState(state).
+		WithConfig(&InvokeConfig{Model: "test-model"}).
+		WithChannel(outputChan)
+
+	go e.Start()
+	emitted := make([]message.Message, 0)
+	for msg := range outputChan {
+		emitted = append(emitted, msg)
+	}
+
+	toolNames := func(list []base.ITool[any, any]) []string {
+		names := make([]string, 0, len(list))
+		for _, item := range list {
+			names = append(names, item.GetName())
+		}
+		return names
+	}
+
+	require.Len(t, adapter.seenTools, 2)
+	assert.Contains(t, toolNames(adapter.seenTools[0]), tool.FindToolsName)
+	assert.NotContains(t, toolNames(adapter.seenTools[0]), "read_file")
+	assert.Contains(t, toolNames(adapter.seenTools[1]), "read_file")
+
+	var promoted *message.ToolPromoteMessage
+	for _, msg := range emitted {
+		if promote, ok := msg.(*message.ToolPromoteMessage); ok {
+			promoted = promote
+		}
+	}
+	require.NotNil(t, promoted, "find_tool_by_categories must emit a promotion message")
+	assert.Equal(t, []string{"read_file"}, promoted.Tools)
 }
 
 func TestExecutor_Start_AdapterError(t *testing.T) {
