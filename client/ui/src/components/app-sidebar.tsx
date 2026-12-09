@@ -25,6 +25,10 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
     from: "/(dashboard)/cronjobs",
     shouldThrow: false,
   });
+  const pluginMatch = useMatch({
+    from: "/(dashboard)/plugins",
+    shouldThrow: false,
+  });
 
   return (
     <Sidebar className="border-r-0" {...props}>
@@ -73,7 +77,11 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Plugin">
+            <SidebarMenuButton
+              tooltip="Plugin"
+              isActive={Boolean(pluginMatch)}
+              render={<Link to="/plugins" />}
+            >
               <Plug2 />
               <span>Plugin</span>
             </SidebarMenuButton>
