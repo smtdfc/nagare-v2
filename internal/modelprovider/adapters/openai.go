@@ -141,6 +141,11 @@ func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, co
 
 	messages := make([]responses.ResponseInputItemUnionParam, 0, len(inputs))
 	for _, msg := range inputs {
+		// Promotion messages only steer tool availability outside the model.
+		if _, ok := msg.(*message.ToolPromoteMessage); ok {
+			continue
+		}
+
 		t, err := o.toProviderMessage(msg)
 		if err != nil {
 			return nil, err
