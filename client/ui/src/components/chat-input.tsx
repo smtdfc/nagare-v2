@@ -1,7 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUpIcon, ChevronDownIcon, PlusIcon } from "lucide-react";
+import {
+  ArrowUpIcon,
+  ChevronDownIcon,
+  Loader2Icon,
+  PlusIcon,
+  SquareIcon,
+} from "lucide-react";
 
 import { ModelSelect } from "@/components/model-select";
 import {
@@ -38,9 +44,12 @@ export type ChatInputProps = {
   value: string;
   onValueChange: (value: string) => void;
   onSubmit?: (submission: ChatInputSubmission) => void;
+  onCancel?: () => void;
   modelData: ModelData;
   placeholder?: string;
   disabled?: boolean;
+  isStreaming?: boolean;
+  isCancelling?: boolean;
   autoFocus?: boolean;
   className?: string;
   ref?: React.Ref<HTMLTextAreaElement>;
@@ -50,8 +59,11 @@ export function ChatInput({
   value,
   onValueChange,
   onSubmit,
+  onCancel,
   placeholder = "Ask me anything about your computer...",
   disabled = false,
+  isStreaming = false,
+  isCancelling = false,
   autoFocus = false,
   className,
   modelData,
@@ -154,16 +166,34 @@ export function ChatInput({
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-            <InputGroupButton
-              type="submit"
-              size="icon-sm"
-              variant="default"
-              className="rounded-full"
-              disabled={!canSend}
-              aria-label="Send"
-            >
-              <ArrowUpIcon />
-            </InputGroupButton>
+            {isStreaming && onCancel ? (
+              <InputGroupButton
+                type="button"
+                size="icon-sm"
+                variant="destructive"
+                className="rounded-full"
+                disabled={isCancelling}
+                aria-label="Stop"
+                onClick={onCancel}
+              >
+                {isCancelling ? (
+                  <Loader2Icon className="animate-spin" />
+                ) : (
+                  <SquareIcon />
+                )}
+              </InputGroupButton>
+            ) : (
+              <InputGroupButton
+                type="submit"
+                size="icon-sm"
+                variant="default"
+                className="rounded-full"
+                disabled={!canSend}
+                aria-label="Send"
+              >
+                <ArrowUpIcon />
+              </InputGroupButton>
+            )}
           </InputGroupAddon>
         </InputGroup>
       </form>

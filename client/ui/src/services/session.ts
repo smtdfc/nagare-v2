@@ -3,6 +3,8 @@ import {
   ApproveHILEndpoint,
   ApproveHILRequest,
   ApproveHILResponse,
+  CancelInvocationEndpoint,
+  CancelInvocationResponse,
   CreateSessionEndpoint,
   CreateSessionRequest,
   CreateSessionResponse,
@@ -93,6 +95,22 @@ export class SessionService {
         {
           message: props,
         },
+      );
+
+      return resp.data;
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  static async cancelInvocation(id: string, invokeID: string) {
+    try {
+      const resp = await post<undefined, CancelInvocationResponse>(
+        CancelInvocationEndpoint.replace(":id", id).replace(
+          ":invoke_id",
+          invokeID,
+        ),
+        undefined,
       );
 
       return resp.data;

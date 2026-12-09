@@ -22,12 +22,18 @@ export const Route = createFileRoute("/(dashboard)/conversation/$id")({
 
 function ChatComposer({
   disabled,
+  isStreaming,
+  isCancelling,
   modelData,
   onSubmit,
+  onCancel,
 }: {
   disabled: boolean;
+  isStreaming: boolean;
+  isCancelling: boolean;
   modelData: ModelData;
   onSubmit: (data: ChatInputSubmission) => void;
+  onCancel: () => void;
 }) {
   const [prompt, setPrompt] = useState("");
 
@@ -36,7 +42,10 @@ function ChatComposer({
       value={prompt}
       onValueChange={setPrompt}
       onSubmit={onSubmit}
+      onCancel={onCancel}
       disabled={disabled}
+      isStreaming={isStreaming}
+      isCancelling={isCancelling}
       modelData={modelData}
     />
   );
@@ -53,8 +62,10 @@ function RouteComponent() {
   const flushed = useRef(false);
   const sending = useRef(false);
   const stream = useRef<ConversationSubscription | null>(null);
+  const [invokeID, setInvokeID] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const sendText = async (text: string) => {
     if (sending.current || isStreaming || text.trim().length === 0) return;
@@ -63,7 +74,10 @@ function RouteComponent() {
     setIsStreaming(true);
     try {
       await stream.current?.ready;
-      await SessionService.sendMessage(id, { text: text.trim() });
+      const response = await SessionService.sendMessage(id, {
+        text: text.trim(),
+      });
+      setInvokeID(response.invoke_id);
     } catch (error) {
       setIsStreaming(false);
       toast.add({
@@ -82,15 +96,36 @@ function RouteComponent() {
     void sendText(data.text);
   };
 
+  const handleCancel = async () => {
+    if (!invokeID || isCancelling) return;
+
+    setIsCancelling(true);
+    try {
+      await SessionService.cancelInvocation(id, invokeID);
+      setInvokeID("");
+      setIsStreaming(false);
+    } catch (error) {
+      toast.add({
+        type: "error",
+        description: getErrorMessage(error),
+        priority: "high",
+      });
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
   const onStream = useCallback(
     (message: ConversationMessage) => {
       if (message.type === "AgentStarted") {
+        setInvokeID(message.invoke_id);
         setIsStreaming(true);
       } else if (
         message.type === "AgentEnded" ||
         message.type === "AgentInvocationError" ||
         message.type === "ResponseFailed"
       ) {
+        setInvokeID("");
         setIsStreaming(false);
       }
       addMessage(message);
@@ -119,7 +154,10 @@ function RouteComponent() {
       setIsSending(true);
       setIsStreaming(true);
       try {
-        await SessionService.sendMessage(id, { text: pending.text });
+        const response = await SessionService.sendMessage(id, {
+          text: pending.text,
+        });
+        setInvokeID(response.invoke_id);
         queryClient.removeQueries({ queryKey: ["conversation", id] });
       } catch (error) {
         flushed.current = false;
@@ -147,8 +185,10 @@ function RouteComponent() {
     setMessages([]);
     setIsSending(false);
     setIsStreaming(false);
+    setIsCancelling(false);
     flushed.current = false;
     sending.current = false;
+    setInvokeID("");
   }, [id, setMessages]);
 
   useEffect(() => {
@@ -185,7 +225,10 @@ function RouteComponent() {
           <ChatComposer
             key={id}
             onSubmit={handleSubmit}
+            onCancel={handleCancel}
             disabled={isSending || isStreaming}
+            isStreaming={isStreaming && invokeID !== ""}
+            isCancelling={isCancelling}
             modelData={
               pendingMessage?.modelData ?? {
                 model: session?.current_model ?? "",
