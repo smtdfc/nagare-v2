@@ -244,7 +244,14 @@ func TestConversationHandler_OnListen_JoinsRoomForValidSession(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	sessionMgr := conversation.NewSessionManager(logger.NewLogger(), repositories.NewSessionRepository(db), nil)
+	sessionMgr := conversation.NewSessionManager(
+		logger.NewLogger(),
+		repositories.NewSessionRepository(db),
+		repositories.NewMessageRepository(db),
+		repositories.NewPluginRepository(db),
+		nil,
+		nil,
+	)
 	session, err := sessionMgr.CreateUserSession(t.Context(), &domains.Session{Title: "Chat"})
 	require.NoError(t, err)
 
@@ -269,7 +276,7 @@ func TestConversationHandler_OnListen_JoinsRoomForValidSession(t *testing.T) {
 func TestConversationHandler_OnListen_ReturnsErrorForInvalidPayload(t *testing.T) {
 	coordinator := newTestCoordinator()
 	s := &melody.Session{}
-	handler := NewConversationHandler(conversation.NewSessionManager(logger.NewLogger(), nil, nil), logger.NewLogger())
+	handler := NewConversationHandler(conversation.NewSessionManager(logger.NewLogger(), nil, nil, nil, nil, nil), logger.NewLogger())
 
 	payload := &dtos.Payload[any]{
 		Event:     dtos.ListenConversation,
@@ -305,7 +312,14 @@ func TestConversationHandler_OnListen_ReturnsErrorForMissingSession(t *testing.T
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	sessionMgr := conversation.NewSessionManager(logger.NewLogger(), repositories.NewSessionRepository(db), nil)
+	sessionMgr := conversation.NewSessionManager(
+		logger.NewLogger(),
+		repositories.NewSessionRepository(db),
+		repositories.NewMessageRepository(db),
+		repositories.NewPluginRepository(db),
+		nil,
+		nil,
+	)
 	coordinator := newTestCoordinator()
 	s := &melody.Session{}
 	handler := NewConversationHandler(sessionMgr, logger.NewLogger())
@@ -330,7 +344,14 @@ func TestCoordinator_Start_RegistersConversationHandler(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	sessionMgr := conversation.NewSessionManager(logger.NewLogger(), repositories.NewSessionRepository(db), nil)
+	sessionMgr := conversation.NewSessionManager(
+		logger.NewLogger(),
+		repositories.NewSessionRepository(db),
+		repositories.NewMessageRepository(db),
+		repositories.NewPluginRepository(db),
+		nil,
+		nil,
+	)
 	handler := NewConversationHandler(sessionMgr, logger.NewLogger())
 	m := melody.New()
 	t.Cleanup(func() { _ = m.Close() })
