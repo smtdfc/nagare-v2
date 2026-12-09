@@ -14,33 +14,33 @@ type SettingService struct {
 	settingMgr    *settings.SettingManager
 }
 
-func (m *SettingService) GetGeneralSettings(ctx context.Context) (*rest.GetGeneralSettingsResponse, error) {
-	data, err := m.settingMgr.GetGeneralSetting(ctx)
+func (m *SettingService) GetConversationSettings(ctx context.Context) (*rest.GetConversationSettingsResponse, error) {
+	data, err := m.settingMgr.GetConversationSetting(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	return &rest.GetGeneralSettingsResponse{
-		GeneralSetting: m.settingMapper.ToDto(data),
+	return &rest.GetConversationSettingsResponse{
+		ConversationSetting: m.settingMapper.ToDto(data),
 	}, nil
 }
 
-func (m *SettingService) UpdateGeneralSettings(
+func (m *SettingService) UpdateConversationSettings(
 	ctx context.Context,
-	request *rest.UpdateGeneralSettingsRequest,
-) (*rest.UpdateGeneralSettingsResponse, error) {
+	request *rest.UpdateConversationSettingsRequest,
+) (*rest.UpdateConversationSettingsResponse, error) {
 	if request == nil {
 		return nil, apperrors.ErrBadRequest
 	}
 
-	patch := m.settingMapper.ToUpdateDomain(&request.GeneralSetting)
-	data, err := m.settingMgr.UpdateGeneralSetting(ctx, patch)
+	patch := m.settingMapper.ToUpdateDomain(&request.ConversationSetting)
+	data, err := m.settingMgr.UpdateConversationSetting(ctx, patch)
 	if err != nil {
 		return nil, err
 	}
 
-	return &rest.UpdateGeneralSettingsResponse{
-		GeneralSetting: m.settingMapper.ToDto(data),
+	return &rest.UpdateConversationSettingsResponse{
+		ConversationSetting: m.settingMapper.ToDto(data),
 	}, nil
 }
 

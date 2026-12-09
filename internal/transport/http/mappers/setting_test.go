@@ -12,7 +12,7 @@ import (
 func TestSettingMapper_ToDto(t *testing.T) {
 	mapper := NewSettingMapper()
 	maxTokens := 4096
-	entity := &domains.GeneralSetting{
+	entity := &domains.ConversationSetting{
 		DefaultChatModel:         "gpt-4",
 		DefaultChatModelProvider: "provider-1",
 		MaxOutputToken:           &maxTokens,
@@ -36,7 +36,7 @@ func TestSettingMapper_ToUpdateDomain_PreservesPatchNil(t *testing.T) {
 	mapper := NewSettingMapper()
 	model := "gpt-4"
 	maxTokens := 1000
-	dto := &rest.GeneralSettingUpdate{DefaultChatModel: &model, MaxOutputToken: &maxTokens}
+	dto := &rest.ConversationSettingUpdate{DefaultChatModel: &model, MaxOutputToken: &maxTokens}
 
 	got := mapper.ToUpdateDomain(dto)
 

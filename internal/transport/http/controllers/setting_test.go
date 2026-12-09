@@ -38,15 +38,15 @@ func newTestSettingController(t *testing.T) *SettingController {
 func TestSettingController_GetAndUpdateGeneral(t *testing.T) {
 	controller := newTestSettingController(t)
 	app := fiber.New()
-	app.Get("/settings/general", controller.GetGeneral)
-	app.Put("/settings/general", controller.UpdateGeneral)
+	app.Get("/settings/conversation", controller.GetGeneral)
+	app.Put("/settings/conversation", controller.UpdateGeneral)
 
-	getResponse, err := app.Test(httptest.NewRequest("GET", "/settings/general", nil))
+	getResponse, err := app.Test(httptest.NewRequest("GET", "/settings/conversation", nil))
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, getResponse.StatusCode)
 
-	body := `{"general_setting":{"default_chat_model":"gpt-4.1","max_output_token":4096}}`
-	request := httptest.NewRequest("PUT", "/settings/general", strings.NewReader(body))
+	body := `{"conversation_setting":{"default_chat_model":"gpt-4.1","max_output_token":4096}}`
+	request := httptest.NewRequest("PUT", "/settings/conversation", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	updateResponse, err := app.Test(request)
 	require.NoError(t, err)
@@ -54,16 +54,16 @@ func TestSettingController_GetAndUpdateGeneral(t *testing.T) {
 
 	var payload struct {
 		Data struct {
-			GeneralSetting struct {
+			ConversationSetting struct {
 				DefaultChatModel string `json:"default_chat_model"`
 				MaxOutputToken   *int   `json:"max_output_token"`
-			} `json:"general_setting"`
+			} `json:"conversation_setting"`
 		} `json:"data"`
 	}
 	require.NoError(t, json.NewDecoder(updateResponse.Body).Decode(&payload))
-	assert.Equal(t, "gpt-4.1", payload.Data.GeneralSetting.DefaultChatModel)
-	require.NotNil(t, payload.Data.GeneralSetting.MaxOutputToken)
-	assert.Equal(t, 4096, *payload.Data.GeneralSetting.MaxOutputToken)
+	assert.Equal(t, "gpt-4.1", payload.Data.ConversationSetting.DefaultChatModel)
+	require.NotNil(t, payload.Data.ConversationSetting.MaxOutputToken)
+	assert.Equal(t, 4096, *payload.Data.ConversationSetting.MaxOutputToken)
 }
 
 func TestNewSettingController(t *testing.T) {

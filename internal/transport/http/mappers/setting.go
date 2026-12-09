@@ -7,12 +7,12 @@ import (
 
 type SettingMapper struct{}
 
-func (m *SettingMapper) ToDto(entity *domains.GeneralSetting) *rest.GeneralSetting {
+func (m *SettingMapper) ToDto(entity *domains.ConversationSetting) *rest.ConversationSetting {
 	if entity == nil {
 		return nil
 	}
 
-	return &rest.GeneralSetting{
+	return &rest.ConversationSetting{
 		DefaultChatModel:         entity.DefaultChatModel,
 		DefaultChatModelProvider: entity.DefaultChatModelProvider,
 		MaxOutputToken:           entity.MaxOutputToken,
@@ -21,12 +21,12 @@ func (m *SettingMapper) ToDto(entity *domains.GeneralSetting) *rest.GeneralSetti
 	}
 }
 
-func (m *SettingMapper) ToUpdateDomain(dto *rest.GeneralSettingUpdate) *domains.GeneralSettingUpdate {
+func (m *SettingMapper) ToUpdateDomain(dto *rest.ConversationSettingUpdate) *domains.ConversationSettingUpdate {
 	if dto == nil {
 		return nil
 	}
 
-	return &domains.GeneralSettingUpdate{
+	return &domains.ConversationSettingUpdate{
 		DefaultChatModel:         dto.DefaultChatModel,
 		DefaultChatModelProvider: dto.DefaultChatModelProvider,
 		MaxOutputToken:           dto.MaxOutputToken,

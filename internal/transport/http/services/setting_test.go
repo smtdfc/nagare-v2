@@ -33,39 +33,39 @@ func newTestSettingService(t *testing.T) (*SettingService, *bun.DB) {
 	return NewSettingService(mappers.NewSettingMapper(), manager), db
 }
 
-func TestSettingService_GetGeneralSettings(t *testing.T) {
+func TestSettingService_GetConversationSettings(t *testing.T) {
 	service, _ := newTestSettingService(t)
 
-	response, err := service.GetGeneralSettings(context.Background())
+	response, err := service.GetConversationSettings(context.Background())
 
 	require.NoError(t, err)
-	require.NotNil(t, response.GeneralSetting)
-	assert.Empty(t, response.GeneralSetting.DefaultChatModel)
-	assert.Nil(t, response.GeneralSetting.MaxOutputToken)
+	require.NotNil(t, response.ConversationSetting)
+	assert.Empty(t, response.ConversationSetting.DefaultChatModel)
+	assert.Nil(t, response.ConversationSetting.MaxOutputToken)
 }
 
-func TestSettingService_UpdateGeneralSettings(t *testing.T) {
+func TestSettingService_UpdateConversationSettings(t *testing.T) {
 	service, _ := newTestSettingService(t)
 	model := "gpt-4.1"
 	maxTokens := 2048
 
-	response, err := service.UpdateGeneralSettings(context.Background(), &rest.UpdateGeneralSettingsRequest{
-		GeneralSetting: rest.GeneralSettingUpdate{
+	response, err := service.UpdateConversationSettings(context.Background(), &rest.UpdateConversationSettingsRequest{
+		ConversationSetting: rest.ConversationSettingUpdate{
 			DefaultChatModel: &model,
 			MaxOutputToken:   &maxTokens,
 		},
 	})
 
 	require.NoError(t, err)
-	assert.Equal(t, model, response.GeneralSetting.DefaultChatModel)
-	require.NotNil(t, response.GeneralSetting.MaxOutputToken)
-	assert.Equal(t, maxTokens, *response.GeneralSetting.MaxOutputToken)
+	assert.Equal(t, model, response.ConversationSetting.DefaultChatModel)
+	require.NotNil(t, response.ConversationSetting.MaxOutputToken)
+	assert.Equal(t, maxTokens, *response.ConversationSetting.MaxOutputToken)
 }
 
-func TestSettingService_UpdateGeneralSettings_NilRequest(t *testing.T) {
+func TestSettingService_UpdateConversationSettings_NilRequest(t *testing.T) {
 	service, _ := newTestSettingService(t)
 
-	response, err := service.UpdateGeneralSettings(context.Background(), nil)
+	response, err := service.UpdateConversationSettings(context.Background(), nil)
 
 	assert.Nil(t, response)
 	assert.Equal(t, apperrors.ErrBadRequest, err)

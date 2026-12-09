@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/smtdfc/nagare/core/configuration"
 	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/transport/http/middlewares"
 	"github.com/smtdfc/nagare/core/transport/http/routes"
 	"github.com/smtdfc/nagare/core/transport/http/utils"
 	"github.com/smtdfc/nagare/pkgs/logger"
@@ -74,7 +75,6 @@ func ProvideFiberApp(config *configuration.Configuration) *fiber.App {
 		},
 	}))
 
-	fmt.Println(config.AllowOrigins)
 	app.Use(fiberrecover.New())
 	app.Use(fiberlogger.New())
 	app.Use(helmet.New())
@@ -90,9 +90,16 @@ func ProvideFiberApp(config *configuration.Configuration) *fiber.App {
 }
 
 // @Injectable
-func NewServer(app *fiber.App, config *configuration.Configuration, logger *logger.Logger, initializer *routes.RouteInitializer) *Server {
+func NewServer(
+	app *fiber.App,
+	config *configuration.Configuration,
+	logger *logger.Logger,
+	initializer *routes.RouteInitializer,
+	authMiddleware *middlewares.AuthMiddleware,
+) *Server {
+
 	if initializer != nil {
-		initializer.Init(app)
+		initializer.Init(app, authMiddleware)
 	}
 	return &Server{
 		FiberApp: app,

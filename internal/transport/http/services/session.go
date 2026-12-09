@@ -2,11 +2,13 @@ package services
 
 import (
 	"context"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/smtdfc/nagare/core/conversation"
 	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/eventbus"
+	"github.com/smtdfc/nagare/core/hil"
 	"github.com/smtdfc/nagare/core/settings"
 	"github.com/smtdfc/nagare/core/transport/http/mappers"
 	"github.com/smtdfc/nagare/pkgs/dtos/rest"
@@ -19,6 +21,7 @@ type SessionService struct {
 	conversationMgr *conversation.ConversationManager
 	eventBus        *eventbus.EventBus
 	settingMgr      *settings.SettingManager
+	hilMgr          *hil.Manager
 }
 
 func (m *SessionService) CreateSession(ctx context.Context, request *rest.CreateSessionRequest) (*rest.CreateSessionResponse, error) {
@@ -32,7 +35,7 @@ func (m *SessionService) CreateSession(ctx context.Context, request *rest.Create
 			return nil, apperrors.ErrGetSettingsFailed
 		}
 
-		defaults, err := m.settingMgr.GetGeneralSetting(ctx)
+		defaults, err := m.settingMgr.GetConversationSetting(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -92,6 +95,21 @@ func (m *SessionService) UpdateSession(ctx context.Context, request *rest.Update
 	}
 
 	return &rest.UpdateSessionResponse{
+		Session: m.sessionMapper.ToDto(data),
+	}, nil
+}
+
+func (m *SessionService) RenameSession(ctx context.Context, request *rest.RenameSessionRequest) (*rest.RenameSessionResponse, error) {
+	if request == nil || request.ID == "" || strings.TrimSpace(request.Title) == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	data, err := m.sessionMgr.RenameUserSession(ctx, request.ID, request.Title)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.RenameSessionResponse{
 		Session: m.sessionMapper.ToDto(data),
 	}, nil
 }
@@ -162,6 +180,41 @@ func (m *SessionService) SendMessage(ctx context.Context, request *rest.SendMess
 	}, nil
 }
 
+func (m *SessionService) Approve(ctx context.Context, request *rest.ApproveHILRequest) (*rest.ApproveHILResponse, error) {
+	if request == nil || request.ID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+	if m.hilMgr == nil {
+		return nil, apperrors.ErrInternal
+	}
+
+	err := m.hilMgr.Respond(ctx, eventbus.Approval{
+		RequestID: request.ID,
+		Approved:  request.Approved,
+		Reason:    request.Reason,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.ApproveHILResponse{}, nil
+}
+
+func (m *SessionService) SwitchModel(ctx context.Context, request *rest.SwitchModelRequest) (*rest.SwitchModelResponse, error) {
+	if request == nil || request.ID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	session, err := m.sessionMgr.ChangeCurrentModelOfUserSession(ctx, request.ID, request.ModelProvider, request.Model)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.SwitchModelResponse{
+		Session: m.sessionMapper.ToDto(session),
+	}, nil
+}
+
 // @Injectable
 func NewSessionService(
 	sessionMapper *mappers.SessionMapper,
@@ -169,6 +222,7 @@ func NewSessionService(
 	conversationMgr *conversation.ConversationManager,
 	eventBus *eventbus.EventBus,
 	settingMgr *settings.SettingManager,
+	hilMgr *hil.Manager,
 ) *SessionService {
 	return &SessionService{
 		sessionMapper:   sessionMapper,
@@ -176,5 +230,6 @@ func NewSessionService(
 		conversationMgr: conversationMgr,
 		eventBus:        eventBus,
 		settingMgr:      settingMgr,
+		hilMgr:          hilMgr,
 	}
 }

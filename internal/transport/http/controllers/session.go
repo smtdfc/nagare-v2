@@ -60,6 +60,21 @@ func (m *SessionController) Update(ctx fiber.Ctx) error {
 	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
 }
 
+func (m *SessionController) Rename(ctx fiber.Ctx) error {
+	request, err := utils.ParseBody[rest.RenameSessionRequest](ctx)
+	if err != nil {
+		return err
+	}
+	request.ID = ctx.Params("id")
+
+	response, err := m.sessionService.RenameSession(ctx.Context(), request)
+	if err != nil {
+		return err
+	}
+
+	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
+}
+
 func (m *SessionController) Delete(ctx fiber.Ctx) error {
 	response, err := m.sessionService.DeleteSession(ctx.Context(), &rest.DeleteSessionRequest{
 		ID: ctx.Params("id"),
@@ -96,6 +111,37 @@ func (m *SessionController) SendMessage(ctx fiber.Ctx) error {
 	request.ID = ctx.Params("id")
 
 	response, err := m.sessionService.SendMessage(ctx.Context(), request)
+	if err != nil {
+		return err
+	}
+
+	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
+}
+
+func (m *SessionController) Approve(ctx fiber.Ctx) error {
+	request, err := utils.ParseBody[rest.ApproveHILRequest](ctx)
+	if err != nil {
+		return err
+	}
+	request.ID = ctx.Params("request_id")
+	request.SessionID = ctx.Params("id")
+
+	response, err := m.sessionService.Approve(ctx.Context(), request)
+	if err != nil {
+		return err
+	}
+
+	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
+}
+
+func (m *SessionController) SwitchModel(ctx fiber.Ctx) error {
+	request, err := utils.ParseBody[rest.SwitchModelRequest](ctx)
+	if err != nil {
+		return err
+	}
+	request.ID = ctx.Params("id")
+
+	response, err := m.sessionService.SwitchModel(ctx.Context(), request)
 	if err != nil {
 		return err
 	}

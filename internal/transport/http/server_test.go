@@ -27,7 +27,7 @@ func TestNewServer(t *testing.T) {
 	log := logger.NewLogger()
 
 	app := ProvideFiberApp(config)
-	server := NewServer(app, config, log, newTestRouteInitializer())
+	server := NewServer(app, config, log, newTestRouteInitializer(), nil)
 
 	require.NotNil(t, server)
 	assert.Same(t, app, server.FiberApp)
@@ -37,7 +37,7 @@ func TestNewServer(t *testing.T) {
 
 func TestNewServer_AllowsNilConfigAndLogger(t *testing.T) {
 	app := fiber.New()
-	server := NewServer(app, nil, nil, newTestRouteInitializer())
+	server := NewServer(app, nil, nil, newTestRouteInitializer(), nil)
 
 	require.NotNil(t, server)
 	assert.Same(t, app, server.FiberApp)
@@ -47,7 +47,7 @@ func TestNewServer_AllowsNilConfigAndLogger(t *testing.T) {
 
 func TestNewServer_AllowsNilRouteInitializer(t *testing.T) {
 	app := fiber.New()
-	server := NewServer(app, nil, nil, nil)
+	server := NewServer(app, nil, nil, nil, nil)
 
 	require.NotNil(t, server)
 	assert.Same(t, app, server.FiberApp)

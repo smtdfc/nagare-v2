@@ -49,13 +49,13 @@ func newTestSessionService(t *testing.T) (*SessionService, *bun.DB) {
 		repositories.NewKVRepository(db),
 		providerMgr,
 	)
-	return NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus, settingMgr), db
+	return NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus, settingMgr, nil), db
 }
 
 func TestNewSessionService(t *testing.T) {
 	mapper := mappers.NewSessionMapper()
 	manager := conversation.NewSessionManager(logger.NewLogger(), nil, nil)
-	service := NewSessionService(mapper, manager, nil, eventbus.ProvideEventBus(), nil)
+	service := NewSessionService(mapper, manager, nil, eventbus.ProvideEventBus(), nil, nil)
 
 	require.NotNil(t, service)
 	assert.Same(t, mapper, service.sessionMapper)

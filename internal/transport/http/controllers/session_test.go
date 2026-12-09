@@ -52,12 +52,12 @@ func newTestSessionController(t *testing.T) (*SessionController, *bun.DB) {
 		repositories.NewKVRepository(db),
 		providerMgr,
 	)
-	service := services.NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus, settingMgr)
+	service := services.NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus, settingMgr, nil)
 	return NewSessionController(service), db
 }
 
 func TestNewSessionController(t *testing.T) {
-	service := services.NewSessionService(mappers.NewSessionMapper(), nil, nil, eventbus.ProvideEventBus(), nil)
+	service := services.NewSessionService(mappers.NewSessionMapper(), nil, nil, eventbus.ProvideEventBus(), nil, nil)
 	controller := NewSessionController(service)
 
 	require.NotNil(t, controller)

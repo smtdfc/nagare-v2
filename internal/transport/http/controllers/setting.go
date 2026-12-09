@@ -12,7 +12,7 @@ type SettingController struct {
 }
 
 func (m *SettingController) GetGeneral(ctx fiber.Ctx) error {
-	response, err := m.settingService.GetGeneralSettings(ctx.Context())
+	response, err := m.settingService.GetConversationSettings(ctx.Context())
 	if err != nil {
 		return err
 	}
@@ -21,12 +21,12 @@ func (m *SettingController) GetGeneral(ctx fiber.Ctx) error {
 }
 
 func (m *SettingController) UpdateGeneral(ctx fiber.Ctx) error {
-	request, err := utils.ParseBody[rest.UpdateGeneralSettingsRequest](ctx)
+	request, err := utils.ParseBody[rest.UpdateConversationSettingsRequest](ctx)
 	if err != nil {
 		return err
 	}
 
-	response, err := m.settingService.UpdateGeneralSettings(ctx.Context(), request)
+	response, err := m.settingService.UpdateConversationSettings(ctx.Context(), request)
 	if err != nil {
 		return err
 	}

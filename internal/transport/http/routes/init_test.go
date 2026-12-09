@@ -48,7 +48,7 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	t.Cleanup(bus.Close)
 	kvRepo := repositories.NewKVRepository(db)
 	settingMgr := settings.NewSettingManager(logger.NewLogger(), kvRepo, manager)
-	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr, conversationMgr, bus, settingMgr)
+	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr, conversationMgr, bus, settingMgr, nil)
 	sessionController := controllers.NewSessionController(sessionService)
 	settingService := services.NewSettingService(mappers.NewSettingMapper(), settingMgr)
 	settingController := controllers.NewSettingController(settingService)
@@ -56,7 +56,7 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 
 	initializer := NewRouterInitializer(controller, sessionController, settingController, controllers.NewAuthController(nil))
 	require.NotNil(t, initializer)
-	initializer.Init(app)
+	initializer.Init(app, nil)
 
 	body := `{"model_provider":{"name":"OpenAI","base_url":"https://api.openai.com/v1","compatible":"openai","api_key":"secret"}}`
 	request := httptest.NewRequest(string(rest.AddModelProviderMethod), rest.AddModelProviderEndpoint, strings.NewReader(body))
@@ -139,7 +139,7 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	assert.Equal(t, true, deletePayload["is_success"])
 	assert.Equal(t, map[string]any{}, deletePayload["data"])
 
-	settingsRequest := httptest.NewRequest(string(rest.UpdateGeneralSettingsMethod), rest.UpdateGeneralSettingsEndpoint, strings.NewReader(`{"general_setting":{"default_chat_model":"gpt-4.1","max_output_token":2048}}`))
+	settingsRequest := httptest.NewRequest(string(rest.UpdateConversationSettingsMethod), rest.UpdateConversationSettingsEndpoint, strings.NewReader(`{"conversation_setting":{"default_chat_model":"gpt-4.1","max_output_token":2048}}`))
 	settingsRequest.Header.Set("Content-Type", "application/json")
 	settingsResponse, err := app.Test(settingsRequest)
 	require.NoError(t, err)
@@ -147,17 +147,17 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 
 	var settingsPayload struct {
 		Data struct {
-			GeneralSetting struct {
+			ConversationSetting struct {
 				DefaultChatModel string `json:"default_chat_model"`
 				MaxOutputToken   int    `json:"max_output_token"`
-			} `json:"general_setting"`
+			} `json:"conversation_setting"`
 		} `json:"data"`
 	}
 	require.NoError(t, json.NewDecoder(settingsResponse.Body).Decode(&settingsPayload))
-	assert.Equal(t, "gpt-4.1", settingsPayload.Data.GeneralSetting.DefaultChatModel)
-	assert.Equal(t, 2048, settingsPayload.Data.GeneralSetting.MaxOutputToken)
+	assert.Equal(t, "gpt-4.1", settingsPayload.Data.ConversationSetting.DefaultChatModel)
+	assert.Equal(t, 2048, settingsPayload.Data.ConversationSetting.MaxOutputToken)
 
-	getSettingsResponse, err := app.Test(httptest.NewRequest(string(rest.GetGeneralSettingsMethod), rest.GetGeneralSettingsEndpoint, nil))
+	getSettingsResponse, err := app.Test(httptest.NewRequest(string(rest.GetConversationSettingsMethod), rest.GetConversationSettingsEndpoint, nil))
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, getSettingsResponse.StatusCode)
 }
