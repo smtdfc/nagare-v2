@@ -89,3 +89,7 @@ replace github.com/smtdfc/nagare/pkgs/paths => ../pkgs/paths
 replace github.com/smtdfc/nagare/pkgs/security => ../pkgs/security
 
 replace github.com/smtdfc/nagare/pkgs/ipc => ../pkgs/ipc
+
+replace github.com/smtdfc/nagare/pkgs/plugin/contracts => ../pkgs/plugin/contracts
+
+replace github.com/smtdfc/nagare/pkgs/plugin/metadata => ../pkgs/plugin/metadata
