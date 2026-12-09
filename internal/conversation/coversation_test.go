@@ -26,9 +26,17 @@ func newConversationTestManager(t *testing.T) (*ConversationManager, *SessionMan
 	t.Cleanup(func() { _ = db.Close() })
 
 	sessionRepo := repositories.NewSessionRepository(db)
+	messageRepo := repositories.NewMessageRepository(db)
 	providerMgr := modelprovider.NewModelProviderManager(logger.NewLogger(), repositories.NewModelProviderRepository(db))
-	sessionMgr := NewSessionManager(logger.NewLogger(), sessionRepo, providerMgr)
-	conversationMgr := NewConversationManager(logger.NewLogger(), repositories.NewMessageRepository(db), sessionMgr)
+	sessionMgr := NewSessionManager(
+		logger.NewLogger(),
+		sessionRepo,
+		messageRepo,
+		repositories.NewPluginRepository(db),
+		providerMgr,
+		nil,
+	)
+	conversationMgr := NewConversationManager(logger.NewLogger(), messageRepo, sessionMgr)
 	return conversationMgr, sessionMgr
 }
 
