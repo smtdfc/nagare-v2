@@ -30,8 +30,21 @@ func TestInvocationRegistry_DuplicateStartPreservesOriginal(t *testing.T) {
 	assert.Equal(t, apperrors.ErrConversationProcessing, err)
 	assert.NoError(t, first.Context.Err())
 
-	assert.True(t, registry.Cancel("invoke-1"))
+	assert.True(t, registry.Cancel("invoke-1", "session-1"))
 	assert.ErrorIs(t, first.Context.Err(), context.Canceled)
+	registry.Finish("invoke-1")
+}
+
+func TestInvocationRegistry_CancelRejectsOtherSession(t *testing.T) {
+	registry := NewInvocationRegistry()
+	invocation, err := registry.Start(context.Background(), "invoke-1", "session-1")
+	require.NoError(t, err)
+
+	assert.False(t, registry.Cancel("invoke-1", "session-2"))
+	assert.NoError(t, invocation.Context.Err())
+
+	assert.True(t, registry.Cancel("invoke-1", "session-1"))
+	assert.ErrorIs(t, invocation.Context.Err(), context.Canceled)
 	registry.Finish("invoke-1")
 }
 

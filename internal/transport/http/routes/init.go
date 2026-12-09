@@ -36,6 +36,7 @@ func (r *RouteInitializer) Init(app *fiber.App, authMiddleware *middlewares.Auth
 	utils.RegisterRoute(app, rest.DeleteSessionMethod, rest.DeleteSessionEndpoint, authMiddleware.Handle, r.sessionController.Delete)
 	utils.RegisterRoute(app, rest.GetHistoryMethod, rest.GetHistoryEndpoint, authMiddleware.Handle, r.sessionController.GetHistory)
 	utils.RegisterRoute(app, rest.SendMessageMethod, rest.SendMessageEndpoint, authMiddleware.Handle, r.sessionController.SendMessage)
+	utils.RegisterRoute(app, rest.CancelInvocationMethod, rest.CancelInvocationEndpoint, authMiddleware.Handle, r.sessionController.CancelInvocation)
 	utils.RegisterRoute(app, rest.RenameSessionMethod, rest.RenameSessionEndpoint, authMiddleware.Handle, r.sessionController.Rename)
 	utils.RegisterRoute(app, rest.SwitchModelMethod, rest.SwitchModelEndpoint, authMiddleware.Handle, r.sessionController.SwitchModel)
 	utils.RegisterRoute(app, rest.ApproveHILMethod, rest.ApproveHILEndpoint, r.sessionController.Approve)

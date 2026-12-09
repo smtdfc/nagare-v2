@@ -59,12 +59,12 @@ func newTestSessionController(t *testing.T) (*SessionController, *bun.DB) {
 		repositories.NewKVRepository(db),
 		providerMgr,
 	)
-	service := services.NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus, settingMgr, nil)
+	service := services.NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus, settingMgr, nil, conversation.NewInvocationRegistry())
 	return NewSessionController(service), db
 }
 
 func TestNewSessionController(t *testing.T) {
-	service := services.NewSessionService(mappers.NewSessionMapper(), nil, nil, eventbus.ProvideEventBus(), nil, nil)
+	service := services.NewSessionService(mappers.NewSessionMapper(), nil, nil, eventbus.ProvideEventBus(), nil, nil, nil)
 	controller := NewSessionController(service)
 
 	require.NotNil(t, controller)
@@ -181,6 +181,22 @@ func TestSessionController_SendMessage(t *testing.T) {
 	}
 	require.NoError(t, json.NewDecoder(response.Body).Decode(&payload))
 	assert.NotEmpty(t, payload.Data.InvokeID)
+}
+
+func TestSessionController_CancelInvocation(t *testing.T) {
+	controller, db := newTestSessionController(t)
+	session := &domains.Session{Title: "Chat", Type: domains.UserSession}
+	require.NoError(t, repositories.NewSessionRepository(db).Create(t.Context(), session))
+
+	app := fiber.New()
+	app.Post("/sessions/:id/invocations/:invoke_id/cancel", controller.CancelInvocation)
+	response, err := app.Test(httptest.NewRequest("POST", "/sessions/"+session.ID+"/invocations/invoke-1/cancel", nil))
+
+	require.NoError(t, err)
+	assert.Equal(t, fiber.StatusOK, response.StatusCode)
+	var payload map[string]any
+	require.NoError(t, json.NewDecoder(response.Body).Decode(&payload))
+	assert.Equal(t, true, payload["is_success"])
 }
 
 func TestSessionController_List(t *testing.T) {

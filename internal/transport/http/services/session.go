@@ -16,12 +16,13 @@ import (
 )
 
 type SessionService struct {
-	sessionMapper   *mappers.SessionMapper
-	sessionMgr      *conversation.SessionManager
-	conversationMgr *conversation.ConversationManager
-	eventBus        *eventbus.EventBus
-	settingMgr      *settings.SettingManager
-	hilMgr          *hil.Manager
+	sessionMapper      *mappers.SessionMapper
+	sessionMgr         *conversation.SessionManager
+	conversationMgr    *conversation.ConversationManager
+	eventBus           *eventbus.EventBus
+	settingMgr         *settings.SettingManager
+	hilMgr             *hil.Manager
+	invocationRegistry *conversation.InvocationRegistry
 }
 
 func (m *SessionService) CreateSession(ctx context.Context, request *rest.CreateSessionRequest) (*rest.CreateSessionResponse, error) {
@@ -180,6 +181,23 @@ func (m *SessionService) SendMessage(ctx context.Context, request *rest.SendMess
 	}, nil
 }
 
+func (m *SessionService) CancelInvocation(ctx context.Context, request *rest.CancelInvocationRequest) (*rest.CancelInvocationResponse, error) {
+	if request == nil || request.ID == "" || request.InvokeID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+	if m.invocationRegistry == nil {
+		return nil, apperrors.ErrInternal
+	}
+
+	if _, err := m.sessionMgr.GetUserSession(ctx, request.ID); err != nil {
+		return nil, err
+	}
+
+	m.invocationRegistry.Cancel(request.InvokeID, request.ID)
+
+	return &rest.CancelInvocationResponse{}, nil
+}
+
 func (m *SessionService) Approve(ctx context.Context, request *rest.ApproveHILRequest) (*rest.ApproveHILResponse, error) {
 	if request == nil || request.ID == "" {
 		return nil, apperrors.ErrBadRequest
@@ -223,13 +241,15 @@ func NewSessionService(
 	eventBus *eventbus.EventBus,
 	settingMgr *settings.SettingManager,
 	hilMgr *hil.Manager,
+	invocationRegistry *conversation.InvocationRegistry,
 ) *SessionService {
 	return &SessionService{
-		sessionMapper:   sessionMapper,
-		sessionMgr:      sessionMgr,
-		conversationMgr: conversationMgr,
-		eventBus:        eventBus,
-		settingMgr:      settingMgr,
-		hilMgr:          hilMgr,
+		sessionMapper:      sessionMapper,
+		sessionMgr:         sessionMgr,
+		conversationMgr:    conversationMgr,
+		eventBus:           eventBus,
+		settingMgr:         settingMgr,
+		hilMgr:             hilMgr,
+		invocationRegistry: invocationRegistry,
 	}
 }

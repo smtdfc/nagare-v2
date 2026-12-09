@@ -35,3 +35,16 @@ type SendMessageRequest struct {
 type SendMessageResponse struct {
 	InvokeID string `json:"invoke_id"`
 }
+
+// Cancel invocation
+const (
+	CancelInvocationEndpoint = "/api/v1/sessions/:id/invocations/:invoke_id/cancel"
+	CancelInvocationMethod   = POST
+)
+
+type CancelInvocationRequest struct {
+	ID       string `json:"-"`
+	InvokeID string `json:"-"`
+}
+
+type CancelInvocationResponse struct{}

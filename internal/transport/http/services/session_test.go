@@ -56,13 +56,13 @@ func newTestSessionService(t *testing.T) (*SessionService, *bun.DB) {
 		repositories.NewKVRepository(db),
 		providerMgr,
 	)
-	return NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus, settingMgr, nil), db
+	return NewSessionService(mappers.NewSessionMapper(), manager, conversationMgr, bus, settingMgr, nil, conversation.NewInvocationRegistry()), db
 }
 
 func TestNewSessionService(t *testing.T) {
 	mapper := mappers.NewSessionMapper()
 	manager := conversation.NewSessionManager(logger.NewLogger(), nil, nil, nil, nil, nil)
-	service := NewSessionService(mapper, manager, nil, eventbus.ProvideEventBus(), nil, nil)
+	service := NewSessionService(mapper, manager, nil, eventbus.ProvideEventBus(), nil, nil, nil)
 
 	require.NotNil(t, service)
 	assert.Same(t, mapper, service.sessionMapper)
@@ -199,6 +199,44 @@ func TestSessionService_SendMessageRejectsMissingSession(t *testing.T) {
 		Message: rest.InputMessage{Text: "hello"},
 	})
 
+	assert.Nil(t, response)
+	assert.Equal(t, apperrors.ErrSessionNotFound, err)
+}
+
+func TestSessionService_CancelInvocation(t *testing.T) {
+	service, _ := newTestSessionService(t)
+	ctx := context.Background()
+	created, err := service.CreateSession(ctx, &rest.CreateSessionRequest{
+		Session: rest.SessionCreate{Title: "Chat"},
+	})
+	require.NoError(t, err)
+
+	invocation, err := service.invocationRegistry.Start(ctx, "invoke-1", created.Session.ID)
+	require.NoError(t, err)
+
+	response, err := service.CancelInvocation(ctx, &rest.CancelInvocationRequest{
+		ID:       created.Session.ID,
+		InvokeID: "invoke-1",
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, &rest.CancelInvocationResponse{}, response)
+	assert.ErrorIs(t, invocation.Context.Err(), context.Canceled)
+}
+
+func TestSessionService_CancelInvocationRejectsInvalidRequest(t *testing.T) {
+	service, _ := newTestSessionService(t)
+	ctx := context.Background()
+
+	response, err := service.CancelInvocation(ctx, nil)
+	assert.Nil(t, response)
+	assert.Equal(t, apperrors.ErrBadRequest, err)
+
+	response, err = service.CancelInvocation(ctx, &rest.CancelInvocationRequest{ID: "session-1"})
+	assert.Nil(t, response)
+	assert.Equal(t, apperrors.ErrBadRequest, err)
+
+	response, err = service.CancelInvocation(ctx, &rest.CancelInvocationRequest{ID: "missing", InvokeID: "invoke-1"})
 	assert.Nil(t, response)
 	assert.Equal(t, apperrors.ErrSessionNotFound, err)
 }

@@ -43,16 +43,17 @@ func (r *InvocationRegistry) Start(parent context.Context, id, sessionID string)
 	return invocation, nil
 }
 
-func (r *InvocationRegistry) Cancel(id string) bool {
+func (r *InvocationRegistry) Cancel(id, sessionID string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if invocation, exist := r.items[id]; exist {
-		invocation.Cancel()
-		return true
+	invocation, exist := r.items[id]
+	if !exist || invocation.SessionID != sessionID {
+		return false
 	}
 
-	return false
+	invocation.Cancel()
+	return true
 }
 
 func (r *InvocationRegistry) Finish(id string) {

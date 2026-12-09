@@ -118,6 +118,18 @@ func (m *SessionController) SendMessage(ctx fiber.Ctx) error {
 	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
 }
 
+func (m *SessionController) CancelInvocation(ctx fiber.Ctx) error {
+	response, err := m.sessionService.CancelInvocation(ctx.Context(), &rest.CancelInvocationRequest{
+		ID:       ctx.Params("id"),
+		InvokeID: ctx.Params("invoke_id"),
+	})
+	if err != nil {
+		return err
+	}
+
+	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
+}
+
 func (m *SessionController) Approve(ctx fiber.Ctx) error {
 	request, err := utils.ParseBody[rest.ApproveHILRequest](ctx)
 	if err != nil {

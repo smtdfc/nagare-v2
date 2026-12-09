@@ -52,6 +52,11 @@ func TestSendMessageEndpointConstants(t *testing.T) {
 	assert.Equal(t, POST, SendMessageMethod)
 }
 
+func TestCancelInvocationEndpointConstants(t *testing.T) {
+	assert.Equal(t, "/api/v1/sessions/:id/invocations/:invoke_id/cancel", CancelInvocationEndpoint)
+	assert.Equal(t, POST, CancelInvocationMethod)
+}
+
 func TestDeleteSessionResponseJSON(t *testing.T) {
 	payload, err := json.Marshal(&ApiResponse[DeleteSessionResponse]{
 		IsSuccess: true,

@@ -55,7 +55,7 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	t.Cleanup(bus.Close)
 	kvRepo := repositories.NewKVRepository(db)
 	settingMgr := settings.NewSettingManager(logger.NewLogger(), kvRepo, manager)
-	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr, conversationMgr, bus, settingMgr, nil)
+	sessionService := services.NewSessionService(mappers.NewSessionMapper(), sessionMgr, conversationMgr, bus, settingMgr, nil, conversation.NewInvocationRegistry())
 	sessionController := controllers.NewSessionController(sessionService)
 	settingService := services.NewSettingService(mappers.NewSettingMapper(), settingMgr)
 	settingController := controllers.NewSettingController(settingService)
