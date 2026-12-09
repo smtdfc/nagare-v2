@@ -15,6 +15,14 @@ const (
 
 const SendConversationMessageEvent = "eventbus:conversation:send"
 
+const ApprovalEvent = "eventbus:hil:approval"
+
+type Approval struct {
+	RequestID string
+	Approved  bool
+	Reason    string
+}
+
 type SendConversationMessage struct {
 	InvokeID  string
 	SessionID string
