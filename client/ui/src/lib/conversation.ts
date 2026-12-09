@@ -3,7 +3,7 @@ import { TextMessage } from "@nagare-app/message";
 
 export function isTextMessage(
   message: ConversationMessage,
-): message is ConversationMessage & TextMessage {
+): message is TextMessage {
   return message.type === "text";
 }
 

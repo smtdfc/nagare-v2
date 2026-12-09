@@ -27,13 +27,10 @@ export const ChatView = memo(function ChatView({
   const toolResultsByCallId = new Map<string, ConversationMessage>();
 
   for (const message of messages) {
-    const fields = message as unknown as Record<string, unknown>;
-    const callId = typeof fields.call_id === "string" ? fields.call_id : "";
-    if (!callId) continue;
     if (message.type === "ToolCall") {
-      toolCalls.add(callId);
+      toolCalls.add(message.call_id);
     } else if (message.type === "ToolCallResult") {
-      toolResultsByCallId.set(callId, message);
+      toolResultsByCallId.set(message.call_id, message);
     }
   }
 
@@ -56,20 +53,16 @@ export const ChatView = memo(function ChatView({
               );
             }
 
-            const fields = message as unknown as Record<string, unknown>;
-            const callId =
-              typeof fields.call_id === "string" ? fields.call_id : "";
             if (
               message.type === "ToolCallResult" &&
-              callId &&
-              toolCalls.has(callId)
+              toolCalls.has(message.call_id)
             ) {
               return null;
             }
 
             const toolResult =
-              message.type === "ToolCall" && callId
-                ? toolResultsByCallId.get(callId)
+              message.type === "ToolCall"
+                ? toolResultsByCallId.get(message.call_id)
                 : undefined;
 
             return (

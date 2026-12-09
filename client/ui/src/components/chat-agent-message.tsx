@@ -18,22 +18,16 @@ export const ChatAgentMessage = memo(function ChatAgentMessage({
   toolResult?: ConversationMessage;
   sessionID?: string;
 }) {
-  const fields = message as unknown as Record<string, unknown>;
-
   if (isTextMessage(message)) {
-    return <Markdown>{String(fields.content ?? "")}</Markdown>;
+    return <Markdown>{message.content}</Markdown>;
   }
 
   if (message.type === "CronJobCreated") {
     return (
       <ChatCronJobCreatedMessage
-        name={String(fields.name ?? "")}
-        cronExpr={String(fields.cron_expr ?? "")}
-        nextRunTime={
-          typeof fields.next_run_time === "string"
-            ? fields.next_run_time
-            : undefined
-        }
+        name={message.name}
+        cronExpr={message.cron_expr}
+        nextRunTime={message.next_run_time}
       />
     );
   }
@@ -42,31 +36,25 @@ export const ChatAgentMessage = memo(function ChatAgentMessage({
     return (
       <ChatHILApprovalMessage
         sessionID={sessionID ?? ""}
-        requestID={String(fields.request_id ?? "")}
-        prompt={String(fields.prompt ?? "")}
+        requestID={message.request_id}
+        prompt={message.prompt}
       />
     );
   }
 
   if (message.type === "Reasoning") {
-    return (
-      <ChatReasoningMessage
-        text={String(fields.content ?? "")}
-        running={running}
-      />
-    );
+    return <ChatReasoningMessage text={message.content} running={running} />;
   }
 
   if (message.type === "ToolCall") {
-    const resultFields = toolResult as unknown as
-      | Record<string, unknown>
-      | undefined;
+    const result =
+      toolResult?.type === "ToolCallResult" ? toolResult : undefined;
     return (
       <ChatToolTraceMessage
-        name={String(fields.name ?? "")}
-        rawArguments={String(fields.raw_arguments ?? "")}
-        result={resultFields ? String(resultFields.result ?? "") : undefined}
-        isError={resultFields?.is_error === true}
+        name={message.name}
+        rawArguments={message.raw_arguments}
+        result={result?.result}
+        isError={result?.is_error ?? false}
       />
     );
   }
@@ -74,9 +62,9 @@ export const ChatAgentMessage = memo(function ChatAgentMessage({
   if (message.type === "ToolCallResult") {
     return (
       <ChatToolTraceMessage
-        name={String(fields.name ?? "")}
-        result={String(fields.result ?? "")}
-        isError={fields.is_error === true}
+        name={message.name}
+        result={message.result}
+        isError={message.is_error}
       />
     );
   }
@@ -84,11 +72,9 @@ export const ChatAgentMessage = memo(function ChatAgentMessage({
   if (
     message.type === "AgentInvocationError" ||
     message.type === "ResponseFailed" ||
-    (message.type === "AgentEnded" && fields.is_success === false)
+    (message.type === "AgentEnded" && !message.is_success)
   ) {
-    return (
-      <p className="text-xs text-destructive">{String(fields.error ?? "")}</p>
-    );
+    return <p className="text-xs text-destructive">{message.error}</p>;
   }
 
   return null;

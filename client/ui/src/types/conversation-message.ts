@@ -4,22 +4,15 @@ import type {
   AgentStartedMessage,
   CronJobCreatedMessage,
   HumanApprovalRequestMessage,
-  MessageType,
   ReasoningMessage,
   ResponseFailedMessage,
-  Role,
   TextMessage,
   ToolCallMessage,
   ToolCallResultMessage,
   ToolPromoteMessage,
 } from "@nagare-app/message";
 
-export type { MessageType, Role };
-
-export type ConversationMessage = {
-  type: MessageType;
-  invoke_id: string;
-} & (
+export type ConversationMessage =
   | TextMessage
   | ReasoningMessage
   | ToolCallMessage
@@ -30,5 +23,4 @@ export type ConversationMessage = {
   | AgentInvocationErrorMessage
   | ResponseFailedMessage
   | HumanApprovalRequestMessage
-  | CronJobCreatedMessage
-);
+  | CronJobCreatedMessage;
