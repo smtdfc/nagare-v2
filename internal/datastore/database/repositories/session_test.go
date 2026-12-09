@@ -2,7 +2,6 @@ package repositories
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"path/filepath"
 	"testing"
@@ -55,7 +54,7 @@ func TestSessionRepository_CreateGetUpdateDelete(t *testing.T) {
 
 	require.NoError(t, repo.Delete(context.Background(), session.ID))
 	_, err = repo.GetByID(context.Background(), session.ID)
-	assert.ErrorIs(t, err, sql.ErrNoRows)
+	assert.ErrorIs(t, err, ErrNotFound)
 }
 
 func TestSessionRepository_ListByType(t *testing.T) {
@@ -116,7 +115,7 @@ func TestSessionRepository_GetByIDWithMessages_CursorAndType(t *testing.T) {
 	assert.Equal(t, "second", afterCursor[0].(*message.TextMessage).Content)
 
 	_, _, err = sessionRepo.GetByIDWithMessages(ctx, user.ID, nil, domains.PluginSession)
-	assert.ErrorIs(t, err, sql.ErrNoRows)
+	assert.ErrorIs(t, err, ErrNotFound)
 
 	invalidCursor := "missing-message"
 	_, _, err = sessionRepo.GetByIDWithMessages(ctx, user.ID, &invalidCursor, domains.UserSession)
@@ -190,6 +189,6 @@ func TestSessionRepository_MapTypes(t *testing.T) {
 func TestSessionRepository_UpdateDeleteMissingRows(t *testing.T) {
 	repo, _ := newSessionTestRepository(t)
 
-	assert.ErrorIs(t, repo.Update(context.Background(), &domains.Session{ID: "missing", Title: "Nope"}), sql.ErrNoRows)
-	assert.ErrorIs(t, repo.Delete(context.Background(), "missing"), sql.ErrNoRows)
+	assert.ErrorIs(t, repo.Update(context.Background(), &domains.Session{ID: "missing", Title: "Nope"}), ErrNotFound)
+	assert.ErrorIs(t, repo.Delete(context.Background(), "missing"), ErrNotFound)
 }

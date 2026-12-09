@@ -2,7 +2,6 @@ package conversation
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"strings"
 
@@ -87,7 +86,7 @@ func (m *SessionManager) CreateUserSession(ctx context.Context, entity *domains.
 
 func (m *SessionManager) getSession(ctx context.Context, id string, sessionType domains.SessionType) (*domains.Session, error) {
 	entity, err := m.sessionRepo.GetByID(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, repositories.ErrNotFound) {
 		return nil, apperrors.ErrSessionNotFound
 	}
 	if err != nil {
@@ -119,7 +118,7 @@ func (m *SessionManager) getSessionWithMessages(
 	if errors.Is(err, repositories.ErrMessageCursorNotFound) {
 		return nil, nil, apperrors.ErrMessageNotFound
 	}
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, repositories.ErrNotFound) {
 		return nil, nil, apperrors.ErrSessionNotFound
 	}
 	if err != nil {
@@ -159,16 +158,16 @@ func (m *SessionManager) PreparePluginSession(
 	}
 
 	pluginEntity, err := m.pluginRepo.GetByID(ctx, pluginID)
+	if errors.Is(err, repositories.ErrNotFound) {
+		return nil, apperrors.ErrPluginNotFound
+	}
 	if err != nil {
 		m.logError("get plugin failed", "err", err, "plugin_id", pluginID)
 		return nil, apperrors.ErrPreparePluginSessionFailed
 	}
-	if pluginEntity == nil {
-		return nil, apperrors.ErrPluginNotFound
-	}
 
 	existing, err := m.sessionRepo.FindByChannelID(ctx, domains.PluginSession, pluginEntity.ID, channelID)
-	if err != nil {
+	if err != nil && !errors.Is(err, repositories.ErrNotFound) {
 		m.logError("find plugin session failed", "err", err, "channel_id", channelID)
 		return nil, apperrors.ErrPreparePluginSessionFailed
 	}
@@ -204,21 +203,21 @@ func (m *SessionManager) GetPluginSessionByChannel(
 	pluginID string,
 ) (*domains.Session, error) {
 	pluginEntity, err := m.pluginRepo.GetByID(ctx, pluginID)
+	if errors.Is(err, repositories.ErrNotFound) {
+		return nil, apperrors.ErrPluginNotFound
+	}
 	if err != nil {
 		m.logError("get plugin failed", "err", err, "plugin_id", pluginID)
 		return nil, apperrors.ErrGetSessionFailed
 	}
-	if pluginEntity == nil {
-		return nil, apperrors.ErrPluginNotFound
-	}
 
 	session, err := m.sessionRepo.FindByChannelID(ctx, domains.PluginSession, pluginEntity.ID, channelID)
+	if errors.Is(err, repositories.ErrNotFound) {
+		return nil, apperrors.ErrSessionNotFound
+	}
 	if err != nil {
 		m.logError("find plugin session failed", "err", err, "channel_id", channelID)
 		return nil, apperrors.ErrGetSessionFailed
-	}
-	if session == nil {
-		return nil, apperrors.ErrSessionNotFound
 	}
 
 	return session, nil
@@ -296,7 +295,7 @@ func (m *SessionManager) updateSession(
 	}
 
 	err = m.sessionRepo.Update(ctx, existing)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, repositories.ErrNotFound) {
 		return nil, apperrors.ErrSessionNotFound
 	}
 	if err != nil {
@@ -329,7 +328,7 @@ func (m *SessionManager) renameSession(
 
 	existing.Title = trimmed
 	err = m.sessionRepo.Update(ctx, existing)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, repositories.ErrNotFound) {
 		return nil, apperrors.ErrSessionNotFound
 	}
 	if err != nil {
@@ -356,7 +355,7 @@ func (m *SessionManager) changeCurrentModel(
 	existing.CurrentProviderID = modelProvider
 	existing.CurrentModel = modelName
 	err = m.sessionRepo.Update(ctx, existing)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, repositories.ErrNotFound) {
 		return nil, apperrors.ErrSessionNotFound
 	}
 	if err != nil {
@@ -382,7 +381,7 @@ func (m *SessionManager) deleteSession(ctx context.Context, id string, sessionTy
 	}
 
 	err = m.sessionRepo.Delete(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, repositories.ErrNotFound) {
 		return nil, apperrors.ErrSessionNotFound
 	}
 	if err != nil {

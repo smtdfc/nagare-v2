@@ -18,8 +18,6 @@ type SessionRepository struct {
 	db *bun.DB
 }
 
-var ErrMessageCursorNotFound = errors.New("message cursor not found")
-
 func (m *SessionRepository) mapTypeToModel(sessionType domains.SessionType) models.SessionType {
 	switch sessionType {
 	case domains.PluginSession:
@@ -85,6 +83,9 @@ func (m *SessionRepository) Create(ctx context.Context, entity *domains.Session)
 func (m *SessionRepository) GetByID(ctx context.Context, id string) (*domains.Session, error) {
 	var model models.Session
 	if err := m.db.NewSelect().Model(&model).Where("id = ?", id).Scan(ctx); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
 
@@ -105,7 +106,7 @@ func (m *SessionRepository) FindByChannelID(
 		Scan(ctx)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
+			return nil, ErrNotFound
 		}
 		return nil, err
 	}
@@ -131,6 +132,9 @@ func (m *SessionRepository) GetByIDWithMessages(
 
 	err := query.Scan(ctx)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil, ErrNotFound
+		}
 		return nil, nil, err
 	}
 
@@ -247,7 +251,7 @@ func (m *SessionRepository) Update(ctx context.Context, entity *domains.Session)
 		return err
 	}
 	if affected == 0 {
-		return sql.ErrNoRows
+		return ErrNotFound
 	}
 	return nil
 }
@@ -263,7 +267,7 @@ func (m *SessionRepository) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	if affected == 0 {
-		return sql.ErrNoRows
+		return ErrNotFound
 	}
 	return nil
 }

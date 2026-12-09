@@ -85,11 +85,11 @@ func (p *PluginManager) setLastStatus(ctx context.Context, plg *domains.Plugin, 
 
 func (p *PluginManager) Get(ctx context.Context, id string) (*domains.Plugin, error) {
 	plg, err := p.pluginRepo.GetByID(ctx, id)
+	if errors.Is(err, repositories.ErrNotFound) {
+		return nil, apperrors.ErrPluginNotFound
+	}
 	if err != nil {
 		return nil, err
-	}
-	if plg == nil {
-		return nil, apperrors.ErrPluginNotFound
 	}
 
 	return plg, nil
@@ -217,11 +217,11 @@ func (p *PluginManager) StopAll(ctx context.Context) error {
 
 func (p *PluginManager) ValidConnect(ctx context.Context, packageName string, connectCode string) (*domains.Plugin, error) {
 	plg, err := p.pluginRepo.GetByPackageName(ctx, packageName)
+	if errors.Is(err, repositories.ErrNotFound) {
+		return nil, apperrors.ErrPluginNotFound
+	}
 	if err != nil {
 		return nil, apperrors.ErrCheckPluginConnectionFailed
-	}
-	if plg == nil {
-		return nil, apperrors.ErrPluginNotFound
 	}
 
 	p.mu.RLock()
@@ -239,11 +239,11 @@ func (p *PluginManager) ValidConnect(ctx context.Context, packageName string, co
 
 func (p *PluginManager) getPluginByID(ctx context.Context, id string) (*domains.Plugin, error) {
 	plg, err := p.pluginRepo.GetByID(ctx, id)
+	if errors.Is(err, repositories.ErrNotFound) {
+		return nil, apperrors.ErrPluginNotFound
+	}
 	if err != nil {
 		return nil, err
-	}
-	if plg == nil {
-		return nil, apperrors.ErrPluginNotFound
 	}
 
 	return plg, nil
@@ -468,10 +468,10 @@ func (p *PluginManager) install(ctx context.Context, pluginPath, signaturePath s
 	}
 
 	existing, err := p.pluginRepo.GetByPackageName(ctx, staged.metadata.PackageName)
-	if err != nil {
+	if err != nil && !errors.Is(err, repositories.ErrNotFound) {
 		return nil, apperrors.ErrInstallPluginFailed
 	}
-	if existing == nil {
+	if errors.Is(err, repositories.ErrNotFound) {
 		if err := p.pluginRepo.Create(ctx, installed); err != nil {
 			p.logger.Error("persist installed plugin failed", "err", err, "package_name", staged.metadata.PackageName)
 			return nil, apperrors.ErrInstallPluginFailed
@@ -485,7 +485,7 @@ func (p *PluginManager) install(ctx context.Context, pluginPath, signaturePath s
 	}
 
 	stored, err := p.pluginRepo.GetByPackageName(ctx, staged.metadata.PackageName)
-	if err != nil || stored == nil {
+	if err != nil {
 		return nil, apperrors.ErrInstallPluginFailed
 	}
 
@@ -512,11 +512,11 @@ func (p *PluginManager) update(ctx context.Context, pluginPath, signaturePath st
 	defer cleanup()
 
 	existing, err := p.pluginRepo.GetByPackageName(ctx, staged.metadata.PackageName)
+	if errors.Is(err, repositories.ErrNotFound) {
+		return nil, apperrors.ErrPluginNotFound
+	}
 	if err != nil {
 		return nil, apperrors.ErrUpdatePluginFailed
-	}
-	if existing == nil {
-		return nil, apperrors.ErrPluginNotFound
 	}
 
 	if err := p.StopPlugin(ctx, existing); err != nil {

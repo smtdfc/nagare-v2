@@ -68,7 +68,7 @@ func (m *PluginRepository) GetByID(ctx context.Context, id string) (*domains.Plu
 	var model models.Plugin
 	if err := m.db.NewSelect().Model(&model).Where("id = ?", id).Scan(ctx); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
+			return nil, ErrNotFound
 		}
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (m *PluginRepository) GetByPackageName(ctx context.Context, packageName str
 	var model models.Plugin
 	if err := m.db.NewSelect().Model(&model).Where("package_name = ?", packageName).Scan(ctx); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
+			return nil, ErrNotFound
 		}
 		return nil, err
 	}
@@ -132,7 +132,7 @@ func (m *PluginRepository) Update(ctx context.Context, entity *domains.Plugin) e
 		return err
 	}
 	if affected == 0 {
-		return sql.ErrNoRows
+		return ErrNotFound
 	}
 
 	return nil
@@ -149,7 +149,7 @@ func (m *PluginRepository) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	if affected == 0 {
-		return sql.ErrNoRows
+		return ErrNotFound
 	}
 
 	return nil

@@ -49,7 +49,7 @@ func TestPluginRepository_CreateGetUpdateDelete(t *testing.T) {
 	assert.True(t, stored.IsActive)
 
 	missing, err := repo.GetByPackageName(ctx, "com.example.missing")
-	require.NoError(t, err)
+	assert.ErrorIs(t, err, ErrNotFound)
 	assert.Nil(t, missing)
 
 	stored.Name = "Weather Pro"
@@ -67,8 +67,11 @@ func TestPluginRepository_CreateGetUpdateDelete(t *testing.T) {
 
 	require.NoError(t, repo.Delete(ctx, stored.ID))
 	removed, err := repo.GetByID(ctx, stored.ID)
-	require.NoError(t, err)
+	assert.ErrorIs(t, err, ErrNotFound)
 	assert.Nil(t, removed)
+
+	assert.ErrorIs(t, repo.Update(ctx, &domains.Plugin{ID: "missing"}), ErrNotFound)
+	assert.ErrorIs(t, repo.Delete(ctx, "missing"), ErrNotFound)
 }
 
 func TestSessionRepository_FindByChannelID(t *testing.T) {
@@ -90,6 +93,6 @@ func TestSessionRepository_FindByChannelID(t *testing.T) {
 	assert.Equal(t, "discord:123", found.ChannelID)
 
 	missing, err := repo.FindByChannelID(ctx, domains.PluginSession, "plugin-1", "discord:456")
-	require.NoError(t, err)
+	assert.ErrorIs(t, err, ErrNotFound)
 	assert.Nil(t, missing)
 }

@@ -75,3 +75,18 @@ func TestModelProviderRepository_MapToModel(t *testing.T) {
 	assert.Equal(t, entity.APIKey, mapped.ApiKey)
 	assert.Equal(t, models.OpenAI, mapped.Compatible)
 }
+
+func TestModelProviderRepository_NotFound(t *testing.T) {
+	db, err := database.InitDatabase(&filesystem.DataPaths{
+		MainDatabaseFile: filepath.Join(t.TempDir(), "main.db"),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	repository := NewModelProviderRepository(db)
+
+	_, err = repository.GetByID(context.Background(), "missing")
+	assert.ErrorIs(t, err, ErrNotFound)
+	assert.ErrorIs(t, repository.Update(context.Background(), &domains.ModelProvider{ID: "missing"}), ErrNotFound)
+	assert.ErrorIs(t, repository.Delete(context.Background(), "missing"), ErrNotFound)
+}

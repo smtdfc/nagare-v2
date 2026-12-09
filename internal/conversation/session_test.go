@@ -2,7 +2,6 @@ package conversation
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"path/filepath"
 	"testing"
@@ -170,10 +169,6 @@ func TestSessionManager_MissingDatabaseMapsErrors(t *testing.T) {
 
 	_, err = manager.ListUserSessions(context.Background())
 	assert.Equal(t, apperrors.ErrListSessionsFailed, err)
-}
-
-func TestSessionManager_NoRowsDependency(t *testing.T) {
-	assert.ErrorIs(t, sql.ErrNoRows, sql.ErrNoRows)
 }
 
 func TestSessionManager_PrepareConversationReturnsRecentMessages(t *testing.T) {

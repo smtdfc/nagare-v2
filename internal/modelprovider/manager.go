@@ -2,7 +2,6 @@ package modelprovider
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 
 	"github.com/smtdfc/nagare/core/datastore/database/repositories"
@@ -36,7 +35,7 @@ func (m *Manager) AddProvider(ctx context.Context, entity *domains.ModelProvider
 
 func (m *Manager) GetProvider(ctx context.Context, id string) (*domains.ModelProvider, error) {
 	entity, err := m.modelProviderRepo.GetByID(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, repositories.ErrNotFound) {
 		return nil, apperrors.ErrModelProviderNotFound
 	}
 	if err != nil {
@@ -59,7 +58,7 @@ func (m *Manager) ListProviders(ctx context.Context) ([]*domains.ModelProvider, 
 
 func (m *Manager) UpdateProvider(ctx context.Context, entity *domains.ModelProvider) (*domains.ModelProvider, error) {
 	err := m.modelProviderRepo.Update(ctx, entity)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, repositories.ErrNotFound) {
 		return nil, apperrors.ErrModelProviderNotFound
 	}
 	if err != nil {
@@ -77,7 +76,7 @@ func (m *Manager) DeleteProvider(ctx context.Context, id string) (*domains.Model
 	}
 
 	err = m.modelProviderRepo.Delete(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, repositories.ErrNotFound) {
 		return nil, apperrors.ErrModelProviderNotFound
 	}
 	if err != nil {

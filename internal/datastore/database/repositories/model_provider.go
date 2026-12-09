@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -68,6 +69,9 @@ func (m *ModelProviderRepository) Create(ctx context.Context, entity *domains.Mo
 func (m *ModelProviderRepository) GetByID(ctx context.Context, id string) (*domains.ModelProvider, error) {
 	var model models.ModelProvider
 	if err := m.db.NewSelect().Model(&model).Where("id = ?", id).Scan(ctx); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
 
@@ -103,7 +107,7 @@ func (m *ModelProviderRepository) Update(ctx context.Context, entity *domains.Mo
 		return err
 	}
 	if affected == 0 {
-		return sql.ErrNoRows
+		return ErrNotFound
 	}
 	return nil
 }
@@ -119,7 +123,7 @@ func (m *ModelProviderRepository) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	if affected == 0 {
-		return sql.ErrNoRows
+		return ErrNotFound
 	}
 	return nil
 }
