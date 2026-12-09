@@ -108,6 +108,14 @@ func (m *MessageRepository) CreateBatch(ctx context.Context, sessionID string, m
 	})
 }
 
+func (m *MessageRepository) DeleteBySessionID(ctx context.Context, sessionID string) error {
+	_, err := m.db.NewDelete().
+		Model((*models.Message)(nil)).
+		Where("session_id = ?", sessionID).
+		Exec(ctx)
+	return err
+}
+
 // @Injectable
 func NewMessageRepository(db *bun.DB) *MessageRepository {
 	return &MessageRepository{db: db}

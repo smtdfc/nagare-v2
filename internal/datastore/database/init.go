@@ -39,6 +39,7 @@ func RunMigration(db *bun.DB) error {
 		(*models.Session)(nil),
 		(*models.Message)(nil),
 		(*models.KV)(nil),
+		(*models.Plugin)(nil),
 	}
 
 	for _, model := range models {
@@ -54,6 +55,7 @@ func RunMigration(db *bun.DB) error {
 	return ensureColumns(ctx, db, "sessions", map[string]string{
 		"current_model":    "VARCHAR",
 		"current_provider": "uuid",
+		"channel_id":       "VARCHAR NOT NULL DEFAULT ''",
 	})
 }
 

@@ -46,6 +46,7 @@ func (m *SessionRepository) mapToModel(entity *domains.Session) *models.Session 
 		Title:             entity.Title,
 		Type:              sessionType,
 		PluginID:          entity.PluginID,
+		ChannelID:         entity.ChannelID,
 		CurrentModel:      entity.CurrentModel,
 		CurrentProviderID: entity.CurrentProviderID,
 	}
@@ -59,6 +60,7 @@ func (m *SessionRepository) mapToDomain(model *models.Session) *domains.Session 
 		Title:             model.Title,
 		Type:              sessionType,
 		PluginID:          model.PluginID,
+		ChannelID:         model.ChannelID,
 		CurrentModel:      model.CurrentModel,
 		CurrentProviderID: model.CurrentProviderID,
 	}
@@ -83,6 +85,28 @@ func (m *SessionRepository) Create(ctx context.Context, entity *domains.Session)
 func (m *SessionRepository) GetByID(ctx context.Context, id string) (*domains.Session, error) {
 	var model models.Session
 	if err := m.db.NewSelect().Model(&model).Where("id = ?", id).Scan(ctx); err != nil {
+		return nil, err
+	}
+
+	return m.mapToDomain(&model), nil
+}
+
+func (m *SessionRepository) FindByChannelID(
+	ctx context.Context,
+	sessionType domains.SessionType,
+	pluginID string,
+	channelID string,
+) (*domains.Session, error) {
+	var model models.Session
+	err := m.db.NewSelect().Model(&model).
+		Where("type = ?", m.mapTypeToModel(sessionType)).
+		Where("plugin_id = ?", pluginID).
+		Where("channel_id = ?", channelID).
+		Scan(ctx)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
 		return nil, err
 	}
 
@@ -210,7 +234,7 @@ func (m *SessionRepository) ListByType(ctx context.Context, sessionType domains.
 func (m *SessionRepository) Update(ctx context.Context, entity *domains.Session) error {
 	model := m.mapToModel(entity)
 	result, err := m.db.NewUpdate().Model(model).
-		Column("title", "type", "plugin_id", "current_model", "current_provider").
+		Column("title", "type", "plugin_id", "channel_id", "current_model", "current_provider").
 		Set("updated_at = ?", time.Now()).
 		WherePK().
 		Exec(ctx)
