@@ -13,6 +13,10 @@ use (
 	./pkgs/message
 	./pkgs/network
 	./pkgs/paths
+	./pkgs/plugin/builder
+	./pkgs/plugin/contracts
+	./pkgs/plugin/metadata
+	./pkgs/plugin/sdk
 	./pkgs/queue
 	./pkgs/security
 	./pkgs/system
