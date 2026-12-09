@@ -11,7 +11,7 @@ type AuthService struct {
 	authMgr *auth.AuthenticationManager
 }
 
-func (m *AuthService) Verify(ctx context.Context, request *rest.VerifyAuthRequest) (*rest.VerifyAuthResponse, error) {
+func (m *AuthService) Verify(_ context.Context, request *rest.VerifyAuthRequest) (*rest.VerifyAuthResponse, error) {
 	if request == nil || request.Token == "" || m.authMgr == nil {
 		return &rest.VerifyAuthResponse{Valid: false}, nil
 	}

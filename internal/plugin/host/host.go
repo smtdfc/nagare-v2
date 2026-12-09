@@ -196,11 +196,8 @@ func (h *PluginHost) chatConnection(pluginID, sessionID string) *pluginConnectio
 			return connection
 		}
 	}
-	if listener := h.chatListeners[sessionID]; listener != nil {
-		return listener
-	}
 
-	return nil
+	return h.chatListeners[sessionID]
 }
 
 func (h *PluginHost) newInvokeID() string {

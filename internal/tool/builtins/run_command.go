@@ -3,6 +3,7 @@ package builtins
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"time"
@@ -51,8 +52,8 @@ var RunCommandTool = DefineTool(
 			return RunCommandOutput{}, commandCtx.Err()
 		}
 		if err != nil {
-			exitErr, ok := err.(*exec.ExitError)
-			if !ok {
+			var exitErr *exec.ExitError
+			if !errors.As(err, &exitErr) {
 				return RunCommandOutput{}, err
 			}
 

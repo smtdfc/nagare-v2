@@ -105,7 +105,7 @@ func TestCoordinator_LeaveAllRooms_RemovesSessionFromEveryRoom(t *testing.T) {
 func TestCoordinator_On_RegistersHandler(t *testing.T) {
 	coordinator := newTestCoordinator()
 	invoked := make(chan struct{}, 1)
-	coordinator.On(dtos.ListenConversation, func(s *melody.Session, w *Coordinator, payload *dtos.Payload[any]) {
+	coordinator.On(dtos.ListenConversation, func(_ *melody.Session, _ *Coordinator, _ *dtos.Payload[any]) {
 		invoked <- struct{}{}
 	})
 
@@ -128,7 +128,7 @@ func TestCoordinator_On_RegistersHandler(t *testing.T) {
 func TestCoordinator_handleMessage_InvokesRegisteredHandler(t *testing.T) {
 	coordinator := newTestCoordinator()
 	calls := make(chan dtos.Event, 1)
-	coordinator.On(dtos.ListenConversation, func(s *melody.Session, w *Coordinator, payload *dtos.Payload[any]) {
+	coordinator.On(dtos.ListenConversation, func(_ *melody.Session, _ *Coordinator, payload *dtos.Payload[any]) {
 		calls <- payload.Event
 	})
 
@@ -302,6 +302,7 @@ func TestProvideMelodyInstance_RegistersRoutes(t *testing.T) {
 	nonWS := httptest.NewRequest(fiber.MethodGet, "/ws", nil)
 	response, err := app.Test(nonWS)
 	require.NoError(t, err)
+	defer func() { _ = response.Body.Close() }()
 	assert.Equal(t, fiber.StatusUpgradeRequired, response.StatusCode)
 }
 

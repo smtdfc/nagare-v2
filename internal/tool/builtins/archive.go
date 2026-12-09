@@ -18,10 +18,10 @@ type ArchiveInput struct {
 }
 
 type ArchiveOutput struct {
-	Action      string `json:"action"`
-	ArchivePath string `json:"archive_path"`
-	Destination string `json:"destination"`
-	Format      string `json:"format"`
+	Action      string   `json:"action"`
+	ArchivePath string   `json:"archive_path"`
+	Destination string   `json:"destination"`
+	Format      string   `json:"format"`
 	Sources     []string `json:"sources"`
 	Files       int      `json:"files"`
 }

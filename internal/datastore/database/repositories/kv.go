@@ -15,7 +15,7 @@ func (m *KVRepository) Get(ctx context.Context, scope string, keys []string) (ma
 	var rows []models.KV
 	query := m.db.NewSelect().Model(&rows).Where("scope = ?", scope)
 	if len(keys) > 0 {
-		query = query.Where(`"key" IN (?)`, bun.In(keys))
+		query = query.Where(`"key" IN (?)`, bun.List(keys))
 	}
 	if err := query.Scan(ctx); err != nil {
 		return nil, err
@@ -58,7 +58,7 @@ func (m *KVRepository) Delete(ctx context.Context, scope string, keys []string) 
 
 	_, err := m.db.NewDelete().Model((*models.KV)(nil)).
 		Where("scope = ?", scope).
-		Where(`"key" IN (?)`, bun.In(keys)).
+		Where(`"key" IN (?)`, bun.List(keys)).
 		Exec(ctx)
 	return err
 }

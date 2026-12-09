@@ -64,7 +64,7 @@ var HashTool = DefineTool(
 		if err != nil {
 			return HashOutput{}, err
 		}
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 
 		hexDigest, size, err := algorithm.Digest(file)
 		if err != nil {

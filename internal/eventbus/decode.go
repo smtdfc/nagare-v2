@@ -20,10 +20,10 @@ func DecodePayload[T any](payload Payload) (T, error) {
 	dataType := dataValue.Type()
 	targetType := reflect.TypeOf((*T)(nil)).Elem()
 
-	if dataValue.Kind() == reflect.Ptr && !dataValue.IsNil() && dataValue.Elem().Type() == targetType {
+	if dataValue.Kind() == reflect.Pointer && !dataValue.IsNil() && dataValue.Elem().Type() == targetType {
 		return dataValue.Elem().Interface().(T), nil
 	}
-	if targetType.Kind() == reflect.Ptr && dataType == targetType.Elem() {
+	if targetType.Kind() == reflect.Pointer && dataType == targetType.Elem() {
 		pointer := reflect.New(targetType.Elem())
 		pointer.Elem().Set(dataValue)
 		return pointer.Interface().(T), nil

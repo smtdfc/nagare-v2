@@ -110,7 +110,7 @@ func TestHandleError(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			app := fiber.New(fiber.Config{ErrorHandler: handleError})
-			app.Get("/", func(ctx fiber.Ctx) error { return tt.err })
+			app.Get("/", func(_ fiber.Ctx) error { return tt.err })
 
 			response, err := app.Test(httptest.NewRequest("GET", "/", nil))
 			require.NoError(t, err)

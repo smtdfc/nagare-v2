@@ -18,8 +18,8 @@ func (c *Context) WithToolManager(toolMgr *tool.Manager) *Context {
 	return c
 }
 
-func (c *Context) WithHIL(HIL *hil.Manager) *Context {
-	c.HIL = HIL
+func (c *Context) WithHIL(hilMgr *hil.Manager) *Context {
+	c.HIL = hilMgr
 	return c
 }
 

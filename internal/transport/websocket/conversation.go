@@ -24,7 +24,7 @@ func (c *ConversationHandler) OnListen(s *melody.Session, w *Coordinator, payloa
 	ctx := context.Background()
 	data, err := GetData[dtos.ListenConversationPayload](payload)
 	if err != nil {
-		SendMessage(s, dtos.ListenConversationError, dtos.ListenConversationErrorPayload{
+		_ = SendMessage(s, dtos.ListenConversationError, dtos.ListenConversationErrorPayload{
 			Cause: apperrors.ErrPayloadInvalid.Message,
 		}, payload.RequestID)
 		return
@@ -32,7 +32,7 @@ func (c *ConversationHandler) OnListen(s *melody.Session, w *Coordinator, payloa
 
 	_, err = c.sessionMgr.GetUserSession(ctx, data.SessionID)
 	if err != nil {
-		SendMessage(s, dtos.ListenConversationError, dtos.ListenConversationErrorPayload{
+		_ = SendMessage(s, dtos.ListenConversationError, dtos.ListenConversationErrorPayload{
 			Cause: err.Error(),
 		}, payload.RequestID)
 		return
@@ -41,13 +41,13 @@ func (c *ConversationHandler) OnListen(s *melody.Session, w *Coordinator, payloa
 	w.JoinRoom(buildConversationRoomName("user", data.SessionID), s)
 	c.logger.Info("Conversation listener registered", "session_id", data.SessionID)
 
-	SendMessage(s, dtos.ListenConversationSuccess, dtos.EmptyData, payload.RequestID)
+	_ = SendMessage(s, dtos.ListenConversationSuccess, dtos.EmptyData, payload.RequestID)
 }
 
 func (c *ConversationHandler) OnUnlisten(s *melody.Session, w *Coordinator, payload *dtos.Payload[any]) {
 	data, err := GetData[dtos.UnlistenConversationPayload](payload)
 	if err != nil {
-		SendMessage(s, dtos.UnlistenConversationError, dtos.UnlistenConversationErrorPayload{
+		_ = SendMessage(s, dtos.UnlistenConversationError, dtos.UnlistenConversationErrorPayload{
 			Cause: apperrors.ErrPayloadInvalid.Message,
 		}, payload.RequestID)
 		return
@@ -56,7 +56,7 @@ func (c *ConversationHandler) OnUnlisten(s *melody.Session, w *Coordinator, payl
 	w.LeaveRoom(buildConversationRoomName("user", data.SessionID), s)
 	c.logger.Info("Conversation listener removed", "session_id", data.SessionID)
 
-	SendMessage(s, dtos.UnlistenConversationSuccess, dtos.EmptyData, payload.RequestID)
+	_ = SendMessage(s, dtos.UnlistenConversationSuccess, dtos.EmptyData, payload.RequestID)
 }
 
 // @Injectable

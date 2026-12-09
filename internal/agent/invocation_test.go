@@ -2,10 +2,10 @@ package agent
 
 import (
 	"context"
-	apperrors "github.com/smtdfc/nagare/core/errors"
 	"testing"
 	"time"
 
+	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/execution"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"

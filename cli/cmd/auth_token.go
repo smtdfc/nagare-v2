@@ -43,7 +43,7 @@ var authTokenCmd = &cobra.Command{
 			return err
 		}
 
-		fmt.Fprintln(cmd.OutOrStdout(), token)
+		_, _ = fmt.Fprintln(cmd.OutOrStdout(), token)
 		return nil
 	},
 }

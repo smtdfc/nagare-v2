@@ -61,13 +61,13 @@ var CopyFileTool = DefineTool(
 		if err != nil {
 			return CopyFileOutput{}, err
 		}
-		defer source.Close()
+		defer func() { _ = source.Close() }()
 
 		destination, err := os.Create(input.Destination)
 		if err != nil {
 			return CopyFileOutput{}, err
 		}
-		defer destination.Close()
+		defer func() { _ = destination.Close() }()
 
 		written, err := io.Copy(destination, source)
 		if err != nil {

@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	apperrors "github.com/smtdfc/nagare/core/errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/openai/openai-go/v3/responses"
+	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/tool/base"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
@@ -44,9 +44,7 @@ func TestOpenAIAdapter_toProviderMessage(t *testing.T) {
 	adp := NewOpenAIAdapter("", "", logger.NewLogger())
 
 	t.Run("user text becomes input message", func(t *testing.T) {
-		out, err := adp.toProviderMessage(message.NewTextMessage("Hello", message.User))
-
-		require.NoError(t, err)
+		out := adp.toProviderMessage(message.NewTextMessage("Hello", message.User))
 		require.NotNil(t, out.OfInputMessage)
 		assert.Equal(t, "user", out.OfInputMessage.Role)
 		require.Len(t, out.OfInputMessage.Content, 1)
@@ -54,26 +52,20 @@ func TestOpenAIAdapter_toProviderMessage(t *testing.T) {
 	})
 
 	t.Run("system text becomes input message", func(t *testing.T) {
-		out, err := adp.toProviderMessage(message.NewTextMessage("Rules", message.System))
-
-		require.NoError(t, err)
+		out := adp.toProviderMessage(message.NewTextMessage("Rules", message.System))
 		require.NotNil(t, out.OfInputMessage)
 		assert.Equal(t, "system", out.OfInputMessage.Role)
 	})
 
 	t.Run("agent text becomes output message", func(t *testing.T) {
-		out, err := adp.toProviderMessage(message.NewTextMessage("Answer", message.Agent))
-
-		require.NoError(t, err)
+		out := adp.toProviderMessage(message.NewTextMessage("Answer", message.Agent))
 		require.NotNil(t, out.OfOutputMessage)
 		require.Len(t, out.OfOutputMessage.Content, 1)
 		assert.Equal(t, "Answer", out.OfOutputMessage.Content[0].OfOutputText.Text)
 	})
 
 	t.Run("tool call becomes function call", func(t *testing.T) {
-		out, err := adp.toProviderMessage(message.NewToolCallMessage("call-1", "lookup", `{"q":"x"}`))
-
-		require.NoError(t, err)
+		out := adp.toProviderMessage(message.NewToolCallMessage("call-1", "lookup", `{"q":"x"}`))
 		require.NotNil(t, out.OfFunctionCall)
 		assert.Equal(t, "call-1", out.OfFunctionCall.CallID)
 		assert.Equal(t, "lookup", out.OfFunctionCall.Name)
@@ -81,16 +73,12 @@ func TestOpenAIAdapter_toProviderMessage(t *testing.T) {
 	})
 
 	t.Run("unsupported message becomes empty item", func(t *testing.T) {
-		out, err := adp.toProviderMessage(message.NewAgentStartedMessage())
-
-		require.NoError(t, err)
+		out := adp.toProviderMessage(message.NewAgentStartedMessage())
 		assert.Equal(t, responses.ResponseInputItemUnionParam{}, out)
 	})
 
 	t.Run("tool result becomes function call output", func(t *testing.T) {
-		out, err := adp.toProviderMessage(message.NewToolCallResultMessage("call-1", "lookup", `{"answer":"42"}`, false))
-
-		require.NoError(t, err)
+		out := adp.toProviderMessage(message.NewToolCallResultMessage("call-1", "lookup", `{"answer":"42"}`, false))
 		require.NotNil(t, out.OfFunctionCallOutput, "tool call result must map to a function_call_output item")
 		assert.Equal(t, "call-1", out.OfFunctionCallOutput.CallID.Value)
 		assert.Equal(t, `{"answer":"42"}`, out.OfFunctionCallOutput.Output.OfString.Value)
@@ -160,7 +148,7 @@ func TestOpenAIAdapter_Invoke_ResponseFailedEvent(t *testing.T) {
 }
 
 func TestOpenAIAdapter_Invoke_NotFoundError(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte(`{"error":{"message":"model not found"}}`))
 	}))
@@ -214,7 +202,7 @@ func TestOpenAIAdapter_TransformToolDeclarations_MalformedSchema(t *testing.T) {
 func TestOpenAIAdapter_Invoke_SendsToolDeclarations(t *testing.T) {
 	seenRequest := make(chan map[string]any, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
+		defer func() { _ = r.Body.Close() }()
 		body := make(map[string]any)
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		seenRequest <- body
@@ -257,7 +245,7 @@ func TestOpenAIAdapter_Invoke_SendsToolDeclarations(t *testing.T) {
 func newSSEServer(t *testing.T, status int, events []string) *httptest.Server {
 	t.Helper()
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.WriteHeader(status)
 		flusher, _ := w.(http.Flusher)

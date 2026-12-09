@@ -30,9 +30,7 @@ func NewTool(
 	bus *eventbus.EventBus,
 ) *Tool {
 	converted := make([]base.ToolCategory, len(categories))
-	for i, category := range categories {
-		converted[i] = category
-	}
+	copy(converted, categories)
 
 	return &Tool{
 		name:        name,

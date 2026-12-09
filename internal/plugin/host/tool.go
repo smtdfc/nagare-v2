@@ -71,7 +71,7 @@ func (h *PluginHost) handleRegisterToolCategories(connection ipcContract.Connect
 	_ = send(connection, contracts.RegisterToolCategoriesSuccessEvent, &contracts.RegisterToolCategoriesSuccessEventPayload{}, event.RequestID)
 }
 
-func (h *PluginHost) handlePluginToolCallResult(connection ipcContract.Connection, event ipcContract.Event) {
+func (h *PluginHost) handlePluginToolCallResult(_ ipcContract.Connection, event ipcContract.Event) {
 	data, err := getPayloadData[contracts.PluginToolCallResultEventPayload](event.Data)
 	if err != nil {
 		return

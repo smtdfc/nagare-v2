@@ -80,7 +80,7 @@ func (f *fakeAdapter) GetModels(context.Context) ([]string, error) {
 	return nil, nil
 }
 
-func (f *fakeAdapter) Invoke(ctx context.Context, inputs []message.Message, config *adapters.InvokeConfig) (messageutils.MessageChannel, error) {
+func (f *fakeAdapter) Invoke(ctx context.Context, inputs []message.Message, _ *adapters.InvokeConfig) (messageutils.MessageChannel, error) {
 	f.mu.Lock()
 	if f.err != nil {
 		err := f.err

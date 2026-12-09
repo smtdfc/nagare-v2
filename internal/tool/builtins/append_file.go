@@ -39,7 +39,7 @@ var AppendFileTool = DefineTool(
 		if err != nil {
 			return AppendFileOutput{}, err
 		}
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 
 		written, err := file.WriteString(input.Content)
 		if err != nil {

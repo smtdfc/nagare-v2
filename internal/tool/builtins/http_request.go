@@ -49,7 +49,7 @@ var HTTPRequestTool = DefineTool(
 		if err != nil {
 			return HTTPRequestOutput{}, err
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		data, err := io.ReadAll(io.LimitReader(resp.Body, maxHTTPResponse))
 		if err != nil {

@@ -39,7 +39,7 @@ func (o *OpenAIAdapter) GetModels(ctx context.Context) ([]string, error) {
 	return result, nil
 }
 
-func (o *OpenAIAdapter) toProviderMessage(msg message.Message) (responses.ResponseInputItemUnionParam, error) {
+func (o *OpenAIAdapter) toProviderMessage(msg message.Message) responses.ResponseInputItemUnionParam {
 	switch t := msg.(type) {
 	case *message.TextMessage:
 		item := &responses.ResponseInputItemMessageParam{
@@ -58,13 +58,13 @@ func (o *OpenAIAdapter) toProviderMessage(msg message.Message) (responses.Respon
 			item.Role = "user"
 			return responses.ResponseInputItemUnionParam{
 				OfInputMessage: item,
-			}, nil
+			}
 
 		case message.System:
 			item.Role = "system"
 			return responses.ResponseInputItemUnionParam{
 				OfInputMessage: item,
-			}, nil
+			}
 		case message.Agent:
 			return responses.ResponseInputItemUnionParam{
 				OfOutputMessage: &responses.ResponseOutputMessageParam{
@@ -76,7 +76,7 @@ func (o *OpenAIAdapter) toProviderMessage(msg message.Message) (responses.Respon
 						},
 					},
 				},
-			}, nil
+			}
 		}
 
 	case *message.ToolCallMessage:
@@ -86,7 +86,7 @@ func (o *OpenAIAdapter) toProviderMessage(msg message.Message) (responses.Respon
 				Name:      t.Name,
 				Arguments: t.RawArguments,
 			},
-		}, nil
+		}
 
 	case *message.ToolCallResultMessage:
 		return responses.ResponseInputItemUnionParam{
@@ -97,10 +97,10 @@ func (o *OpenAIAdapter) toProviderMessage(msg message.Message) (responses.Respon
 				CallID: param.NewOpt(t.CallID),
 				Name:   param.NewOpt(t.Name),
 			},
-		}, nil
+		}
 	}
 
-	return responses.ResponseInputItemUnionParam{}, nil
+	return responses.ResponseInputItemUnionParam{}
 }
 
 func (o *OpenAIAdapter) TransformToolDeclarations(tools []base.ITool[any, any]) ([]responses.ToolUnionParam, error) {
@@ -127,7 +127,7 @@ func (o *OpenAIAdapter) TransformToolDeclarations(tools []base.ITool[any, any]) 
 // Invoke implements [Adapter].
 func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, config *InvokeConfig) (messageutils.MessageChannel, error) {
 	outputChannel := make(chan message.Message)
-	var listTool = make([]responses.ToolUnionParam, 0, 0)
+	var listTool = make([]responses.ToolUnionParam, 0)
 	if config.Tools != nil {
 		t, err := o.TransformToolDeclarations(config.Tools)
 		if err != nil {
@@ -145,10 +145,7 @@ func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, co
 			continue
 		}
 
-		t, err := o.toProviderMessage(msg)
-		if err != nil {
-			return nil, err
-		}
+		t := o.toProviderMessage(msg)
 
 		messages = append(messages, t)
 	}
@@ -211,19 +208,20 @@ func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, co
 				return
 			}
 			o.logger.Error("stream error", "error", err)
-			if strings.Contains(err.Error(), "404") {
+			switch {
+			case strings.Contains(err.Error(), "404"):
 				outputChannel <- message.NewResponseFailedMessage(
 					apperrors.ErrModelNotFound.Error(),
 				)
-			} else if strings.Contains(err.Error(), "429") {
+			case strings.Contains(err.Error(), "429"):
 				outputChannel <- message.NewResponseFailedMessage(
 					fmt.Sprintf("%s: %s", apperrors.ErrModelQuotaExceed.Error(), err.Error()),
 				)
-			} else if strings.Contains(err.Error(), "402") {
+			case strings.Contains(err.Error(), "402"):
 				outputChannel <- message.NewResponseFailedMessage(
 					fmt.Sprintf("Payment required: %s", err.Error()),
 				)
-			} else {
+			default:
 				outputChannel <- message.NewResponseFailedMessage(
 					fmt.Sprintf("%s: %s", apperrors.ErrModelProviderResponse.Error(), err.Error()),
 				)

@@ -69,10 +69,8 @@ func ProvideFiberApp(config *configuration.Configuration) *fiber.App {
 	})
 
 	app.Use(requestid.New(requestid.Config{
-		Header: "X-Request-ID",
-		Generator: func() string {
-			return uuid.NewString()
-		},
+		Header:    "X-Request-ID",
+		Generator: uuid.NewString,
 	}))
 
 	app.Use(fiberrecover.New())

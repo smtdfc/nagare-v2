@@ -18,8 +18,7 @@ type ModelProviderRepository struct {
 
 func (m *ModelProviderRepository) mapToModel(entity *domains.ModelProvider) *models.ModelProvider {
 	var comp models.ModelProviderCompatible
-	switch entity.Compatible {
-	case domains.OpenAI:
+	if entity.Compatible == domains.OpenAI {
 		comp = models.OpenAI
 	}
 

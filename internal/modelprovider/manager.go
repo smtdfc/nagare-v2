@@ -93,15 +93,12 @@ func (m *Manager) GetAdapter(ctx context.Context, id string) (adapters.Adapter, 
 		return nil, err
 	}
 
-	switch modelProvider.Compatible {
-	case domains.OpenAI:
-		openAIAdapter := adapters.NewOpenAIAdapter(
+	if modelProvider.Compatible == domains.OpenAI {
+		return adapters.NewOpenAIAdapter(
 			modelProvider.BaseURL,
 			modelProvider.APIKey,
 			m.logger,
-		)
-
-		return openAIAdapter, nil
+		), nil
 	}
 	return nil, nil
 }

@@ -23,13 +23,13 @@ func extractFile(target string, file *zip.File) error {
 	if err != nil {
 		return err
 	}
-	defer outFile.Close()
+	defer func() { _ = outFile.Close() }()
 
 	reader, err := file.Open()
 	if err != nil {
 		return err
 	}
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	written, err := io.Copy(outFile, io.LimitReader(reader, maxPluginFileSize+1))
 	if err != nil {
@@ -54,7 +54,7 @@ func unpackPlugin(archivePath, destDir string) error {
 	if err != nil {
 		return fmt.Errorf("open plugin archive: %w", err)
 	}
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	absDestDir, err := filepath.Abs(destDir)
 	if err != nil {

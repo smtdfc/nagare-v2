@@ -3,7 +3,6 @@ package conversation
 import (
 	"context"
 	"strings"
-	"sync"
 
 	"github.com/smtdfc/nagare/core/agent"
 	apperrors "github.com/smtdfc/nagare/core/errors"
@@ -32,7 +31,6 @@ type Worker struct {
 
 	conversationMessageQueue queues.ConversationMessageQueue
 	pluginMessageQueue       queues.PluginMessageQueue
-	queueOnce                sync.Once
 }
 
 func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data *eventbus.SendConversationMessage) {

@@ -18,7 +18,7 @@ func TestDefineTool_ImplementsITool(t *testing.T) {
 	tool := DefineTool[echoInput, string](
 		"echo",
 		"echoes a word",
-		func(ctx context.Context, input *echoInput) (string, error) {
+		func(_ context.Context, input *echoInput) (string, error) {
 			return input.Word, nil
 		},
 		[]base.ToolCategory{base.System},
@@ -29,7 +29,7 @@ func TestDefineTool_ImplementsITool(t *testing.T) {
 	concrete := DefineTool[echoInput, string](
 		"echo",
 		"echoes a word",
-		func(ctx context.Context, input *echoInput) (string, error) {
+		func(_ context.Context, input *echoInput) (string, error) {
 			return input.Word, nil
 		},
 		[]base.ToolCategory{base.System},
@@ -44,7 +44,7 @@ func TestDefineTool_ArgSchemaIsValidJSON(t *testing.T) {
 	tool := DefineTool[echoInput, string](
 		"echo",
 		"echoes a word",
-		func(ctx context.Context, input *echoInput) (string, error) { return "", nil },
+		func(_ context.Context, _ *echoInput) (string, error) { return "", nil },
 		nil,
 	)
 
@@ -56,7 +56,7 @@ func TestBaseBuiltInTool_Execute_RoundTripsCallback(t *testing.T) {
 	tool := DefineTool[echoInput, string](
 		"echo",
 		"echoes a word",
-		func(ctx context.Context, input *echoInput) (string, error) {
+		func(_ context.Context, input *echoInput) (string, error) {
 			return "got:" + input.Word, nil
 		},
 		nil,
@@ -71,7 +71,7 @@ func TestBaseBuiltInTool_Execute_InvalidArgsReturnsEmptyJSON(t *testing.T) {
 	tool := DefineTool[echoInput, string](
 		"echo",
 		"echoes a word",
-		func(ctx context.Context, input *echoInput) (string, error) { return "ok", nil },
+		func(_ context.Context, _ *echoInput) (string, error) { return "ok", nil },
 		nil,
 	)
 
@@ -84,7 +84,7 @@ func TestBaseBuiltInTool_Execute_CallbackErrorPropagates(t *testing.T) {
 	tool := DefineTool[echoInput, string](
 		"echo",
 		"echoes a word",
-		func(ctx context.Context, input *echoInput) (string, error) {
+		func(_ context.Context, _ *echoInput) (string, error) {
 			return "", errors.New("boom")
 		},
 		nil,

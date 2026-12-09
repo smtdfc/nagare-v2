@@ -81,7 +81,7 @@ func (k *KeyManager) EnsureKey(name string) (*KeyPair, error) {
 // @Injectable
 func NewKeyManager(config *configuration.Configuration) *KeyManager {
 	keyStorePath := filepath.Join(config.DataDir, "keys")
-	os.MkdirAll(keyStorePath, 0700)
+	_ = os.MkdirAll(keyStorePath, 0700)
 	return &KeyManager{
 		keyStorePath: keyStorePath,
 	}

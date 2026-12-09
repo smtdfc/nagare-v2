@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	system "github.com/smtdfc/nagare/pkgs/system"
 	"github.com/smtdfc/nagare/core/tool/base"
+	system "github.com/smtdfc/nagare/pkgs/system"
 )
 
 type FindFilesInput struct {

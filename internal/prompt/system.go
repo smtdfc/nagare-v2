@@ -10,7 +10,7 @@ var SystemPromptTemplate = MustNewPromptTemplate("system", systemPromptContent)
 func BuildSystemPrompt(toolCategories string) (string, error) {
 	var pluginPromptBuilder strings.Builder
 	for i, p := range GetPluginSystemPrompts() {
-		pluginPromptBuilder.WriteString(fmt.Sprintf("%d: %s \n", i, p.Content))
+		fmt.Fprintf(&pluginPromptBuilder, "%d: %s \n", i, p.Content)
 	}
 
 	base, err := SystemPromptTemplate.Build(struct {
