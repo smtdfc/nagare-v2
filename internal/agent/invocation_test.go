@@ -2,10 +2,10 @@ package agent
 
 import (
 	"context"
+	apperrors "github.com/smtdfc/nagare/core/errors"
 	"testing"
 	"time"
 
-	errors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/execution"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
@@ -19,7 +19,7 @@ func TestAgent_Invoke_RequiresState(t *testing.T) {
 	channel, err := agent.Invoke(execution.NewContext(context.Background()), &fakeAdapter{}, nil, &InvokeConfig{})
 
 	assert.Nil(t, channel)
-	assert.Equal(t, errors.ErrAgentStateEmpty, err)
+	assert.Equal(t, apperrors.ErrAgentStateEmpty, err)
 }
 
 func TestAgent_Invoke_RequiresAdapter(t *testing.T) {
@@ -28,7 +28,7 @@ func TestAgent_Invoke_RequiresAdapter(t *testing.T) {
 	channel, err := agent.Invoke(execution.NewContext(context.Background()), nil, nil, &InvokeConfig{})
 
 	assert.Nil(t, channel)
-	assert.Equal(t, errors.ErrAdapterNotFound, err)
+	assert.Equal(t, apperrors.ErrAdapterNotFound, err)
 }
 
 func TestAgent_Invoke_StreamsUntilDone(t *testing.T) {

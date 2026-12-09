@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	apperrors "github.com/smtdfc/nagare/core/errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/openai/openai-go/v3/responses"
-	errors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/tool/base"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
@@ -23,9 +23,9 @@ type stubTool struct {
 	argSchema   string
 }
 
-func (s *stubTool) GetName() string                 { return s.name }
-func (s *stubTool) GetDescription() string          { return s.description }
-func (s *stubTool) GetArgSchema() string            { return s.argSchema }
+func (s *stubTool) GetName() string                    { return s.name }
+func (s *stubTool) GetDescription() string             { return s.description }
+func (s *stubTool) GetArgSchema() string               { return s.argSchema }
 func (s *stubTool) GetCategories() []base.ToolCategory { return nil }
 func (s *stubTool) Execute(context.Context, string) (string, error) {
 	return "{}", nil
@@ -181,7 +181,7 @@ func TestOpenAIAdapter_Invoke_NotFoundError(t *testing.T) {
 
 	require.Len(t, got, 1)
 	assert.Equal(t, message.ResponseFailed, got[0].GetType())
-	assert.Equal(t, errors.ErrModelNotFound.Error(), got[0].(*message.ResponseFailedMessage).Error)
+	assert.Equal(t, apperrors.ErrModelNotFound.Error(), got[0].(*message.ResponseFailedMessage).Error)
 }
 
 func TestOpenAIAdapter_TransformToolDeclarations(t *testing.T) {
@@ -208,7 +208,7 @@ func TestOpenAIAdapter_TransformToolDeclarations_MalformedSchema(t *testing.T) {
 		&stubTool{name: "lookup", description: "find things", argSchema: `not-json`},
 	})
 	require.Error(t, err)
-	assert.ErrorIs(t, err, errors.ErrToolArgsSchemaMalformed)
+	assert.ErrorIs(t, err, apperrors.ErrToolArgsSchemaMalformed)
 }
 
 func TestOpenAIAdapter_Invoke_SendsToolDeclarations(t *testing.T) {

@@ -11,7 +11,6 @@ import (
 	"github.com/openai/openai-go/v3/packages/param"
 	"github.com/openai/openai-go/v3/responses"
 	apperrors "github.com/smtdfc/nagare/core/errors"
-	errors "github.com/smtdfc/nagare/core/errors"
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
 	"github.com/smtdfc/nagare/core/tool/base"
 	"github.com/smtdfc/nagare/core/utils"
@@ -214,11 +213,11 @@ func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, co
 			o.logger.Error("stream error", "error", err)
 			if strings.Contains(err.Error(), "404") {
 				outputChannel <- message.NewResponseFailedMessage(
-					errors.ErrModelNotFound.Error(),
+					apperrors.ErrModelNotFound.Error(),
 				)
 			} else if strings.Contains(err.Error(), "429") {
 				outputChannel <- message.NewResponseFailedMessage(
-					fmt.Sprintf("%s: %s", errors.ErrModelQuotaExceed.Error(), err.Error()),
+					fmt.Sprintf("%s: %s", apperrors.ErrModelQuotaExceed.Error(), err.Error()),
 				)
 			} else if strings.Contains(err.Error(), "402") {
 				outputChannel <- message.NewResponseFailedMessage(
@@ -226,7 +225,7 @@ func (o *OpenAIAdapter) Invoke(ctx context.Context, inputs []message.Message, co
 				)
 			} else {
 				outputChannel <- message.NewResponseFailedMessage(
-					fmt.Sprintf("%s: %s", errors.ErrModelProviderResponse.Error(), err.Error()),
+					fmt.Sprintf("%s: %s", apperrors.ErrModelProviderResponse.Error(), err.Error()),
 				)
 			}
 		}

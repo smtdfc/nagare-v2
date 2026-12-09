@@ -55,9 +55,9 @@ type stubTool struct {
 	executeError  error
 }
 
-func (s *stubTool) GetName() string                 { return s.name }
-func (s *stubTool) GetDescription() string          { return s.description }
-func (s *stubTool) GetArgSchema() string            { return s.argSchema }
+func (s *stubTool) GetName() string                    { return s.name }
+func (s *stubTool) GetDescription() string             { return s.description }
+func (s *stubTool) GetArgSchema() string               { return s.argSchema }
 func (s *stubTool) GetCategories() []base.ToolCategory { return nil }
 func (s *stubTool) Execute(context.Context, string) (string, error) {
 	if s.executeResult == "" {

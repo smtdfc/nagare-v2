@@ -1,7 +1,7 @@
 package agent
 
 import (
-	errors "github.com/smtdfc/nagare/core/errors"
+	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/execution"
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
 	"github.com/smtdfc/nagare/core/modelprovider/adapters"
@@ -15,11 +15,11 @@ type InvokeConfig struct {
 
 func (a *Agent) Invoke(ctx *execution.Context, adapter adapters.Adapter, inputs []message.Message, config *InvokeConfig) (messageutils.MessageChannel, error) {
 	if a.State == nil {
-		return nil, errors.ErrAgentStateEmpty
+		return nil, apperrors.ErrAgentStateEmpty
 	}
 
 	if adapter == nil {
-		return nil, errors.ErrAdapterNotFound
+		return nil, apperrors.ErrAdapterNotFound
 	}
 
 	a.State.AppendMessages(inputs)

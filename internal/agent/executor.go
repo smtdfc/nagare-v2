@@ -1,10 +1,10 @@
 package agent
 
 import (
+	apperrors "github.com/smtdfc/nagare/core/errors"
 	"strings"
 	"time"
 
-	errors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/execution"
 	messageutils "github.com/smtdfc/nagare/core/messageutils"
 	modelprovider "github.com/smtdfc/nagare/core/modelprovider/adapters"
@@ -90,7 +90,7 @@ func (e *Executor) collectTools() []base.ITool[any, any] {
 
 func (e *Executor) startTurn() error {
 	if e.state.loopCount >= maxIteration {
-		return errors.ErrAgentLoopMaxIterations
+		return apperrors.ErrAgentLoopMaxIterations
 	}
 
 	inputs := e.state.Capture()
