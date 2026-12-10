@@ -9,7 +9,7 @@ import {
 import type { Session } from "@nagare-app/dtos";
 
 import { DeleteSessionDialog } from "@/components/delete-session-dialog";
-import { RenameTitleInput } from "@/components/rename-title-input";
+import { RenameSessionDialog } from "@/components/rename-session-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -38,25 +38,23 @@ function Layout() {
   const { data: session } = useSession(id);
   const navigate = useNavigate();
 
-  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    setIsEditingTitle(false);
+    setRenameOpen(false);
     setDeleteOpen(false);
   }, [id]);
 
   const startRename = () => {
     if (!session) return;
-    setIsEditingTitle(true);
+    setRenameOpen(true);
   };
 
   const commitRename = async (title: string) => {
-    setIsEditingTitle(false);
-
     if (!session || !title || title === session.title) return;
 
     setIsRenaming(true);
@@ -68,6 +66,7 @@ function Layout() {
         (current = []) =>
           current.map((item) => (item.id === updated.id ? updated : item)),
       );
+      setRenameOpen(false);
     } catch (error) {
       toast.add({
         type: "error",
@@ -112,21 +111,9 @@ function Layout() {
     <>
       <header className="flex h-14 shrink-0 items-center gap-2 px-3">
         <SidebarTrigger />
-        {isEditingTitle ? (
-          <div className="w-56 max-w-[50vw]">
-            <RenameTitleInput
-              initialTitle={session?.title ?? ""}
-              disabled={isRenaming}
-              ariaLabel="Conversation title"
-              onCommit={(title) => void commitRename(title)}
-              onCancel={() => setIsEditingTitle(false)}
-            />
-          </div>
-        ) : (
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">
-            {session?.title || "Conversation"}
-          </span>
-        )}
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+          {session?.title || "Conversation"}
+        </span>
 
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -168,6 +155,14 @@ function Layout() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Outlet />
       </div>
+
+      <RenameSessionDialog
+        open={renameOpen}
+        sessionTitle={session?.title ?? ""}
+        isRenaming={isRenaming}
+        onOpenChange={setRenameOpen}
+        onConfirm={(title) => void commitRename(title)}
+      />
 
       <DeleteSessionDialog
         open={deleteOpen}

@@ -17,7 +17,7 @@ import {
 } from "./ui/dropdown-menu";
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { DeleteSessionDialog } from "./delete-session-dialog";
-import { RenameTitleInput } from "./rename-title-input";
+import { RenameSessionDialog } from "./rename-session-dialog";
 import { toast } from "./ui/toast";
 import { getErrorMessage } from "@/lib/error";
 import { queryClient } from "@/lib/query-client";
@@ -37,16 +37,14 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
   });
   const [isDeleting, setIsDeleting] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
 
   const startRename = () => {
-    setIsEditing(true);
+    setRenameOpen(true);
   };
 
   const commitRename = async (title: string) => {
-    setIsEditing(false);
-
     if (!title || title === session.title) return;
 
     setIsRenaming(true);
@@ -58,6 +56,7 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
           current.map((item) => (item.id === updated.id ? updated : item)),
       );
       queryClient.setQueryData(sessionQuery(updated.id).queryKey, updated);
+      setRenameOpen(false);
     } catch (error) {
       toast.add({
         type: "error",
@@ -99,20 +98,6 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
     }
   };
 
-  if (isEditing) {
-    return (
-      <SidebarMenuItem>
-        <RenameTitleInput
-          initialTitle={session.title}
-          disabled={isRenaming}
-          ariaLabel="Session title"
-          onCommit={(title) => void commitRename(title)}
-          onCancel={() => setIsEditing(false)}
-        />
-      </SidebarMenuItem>
-    );
-  }
-
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
@@ -153,6 +138,14 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <RenameSessionDialog
+        open={renameOpen}
+        sessionTitle={session.title}
+        isRenaming={isRenaming}
+        onOpenChange={setRenameOpen}
+        onConfirm={(title) => void commitRename(title)}
+      />
 
       <DeleteSessionDialog
         open={confirmDeleteOpen}
