@@ -442,3 +442,16 @@ func TestBroadcastToRoom_DeliversChunksIncrementally(t *testing.T) {
 	broadcast("second")
 	readDelta("second")
 }
+
+func TestCoordinator_HasRoomClients(t *testing.T) {
+	coordinator := newTestCoordinator()
+	session := &melody.Session{}
+
+	assert.False(t, coordinator.HasRoomClients("room-1"))
+
+	coordinator.JoinRoom("room-1", session)
+	assert.True(t, coordinator.HasRoomClients("room-1"))
+
+	coordinator.LeaveRoom("room-1", session)
+	assert.False(t, coordinator.HasRoomClients("room-1"))
+}

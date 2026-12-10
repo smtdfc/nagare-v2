@@ -20,6 +20,10 @@ func (w *WebsocketWorker) Do() {
 	go func() {
 		w.conversationMessageQueue.Consume(ctx, func(cmc queues.ConversationMessageChunk) {
 			roomID := buildConversationRoomName("user", cmc.SessionID)
+			if !w.wsCoordinator.HasRoomClients(roomID) {
+				return
+			}
+
 			err := BroadcastToRoom(
 				w.wsCoordinator,
 				roomID,

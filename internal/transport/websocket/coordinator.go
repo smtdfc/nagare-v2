@@ -32,6 +32,14 @@ func (w *Coordinator) JoinRoom(roomID string, s *melody.Session) {
 	w.rooms[roomID][s] = true
 }
 
+func (w *Coordinator) HasRoomClients(roomID string) bool {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+
+	clients, exists := w.rooms[roomID]
+	return exists && len(clients) > 0
+}
+
 func (w *Coordinator) LeaveRoom(roomID string, s *melody.Session) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
