@@ -130,6 +130,17 @@ func (m *SessionController) CancelInvocation(ctx fiber.Ctx) error {
 	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
 }
 
+func (m *SessionController) Compact(ctx fiber.Ctx) error {
+	response, err := m.sessionService.Compact(ctx.Context(), &rest.CompactSessionRequest{
+		ID: ctx.Params("id"),
+	})
+	if err != nil {
+		return err
+	}
+
+	return utils.ResponseSuccess(ctx, response, fiber.StatusOK)
+}
+
 func (m *SessionController) Approve(ctx fiber.Ctx) error {
 	request, err := utils.ParseBody[rest.ApproveHILRequest](ctx)
 	if err != nil {

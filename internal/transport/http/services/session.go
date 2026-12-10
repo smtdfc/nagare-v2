@@ -233,6 +233,22 @@ func (m *SessionService) SwitchModel(ctx context.Context, request *rest.SwitchMo
 	}, nil
 }
 
+func (m *SessionService) Compact(ctx context.Context, request *rest.CompactSessionRequest) (*rest.CompactSessionResponse, error) {
+	if request == nil || request.ID == "" {
+		return nil, apperrors.ErrBadRequest
+	}
+
+	count, err := m.sessionMgr.CompactSession(ctx, request.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &rest.CompactSessionResponse{
+		SessionID:      request.ID,
+		CompactedCount: count,
+	}, nil
+}
+
 // @Injectable
 func NewSessionService(
 	sessionMapper *mappers.SessionMapper,

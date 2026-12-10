@@ -140,3 +140,18 @@ type SwitchModelRequest struct {
 type SwitchModelResponse struct {
 	Session *Session `json:"session"`
 }
+
+// Compact conversation
+const (
+	CompactSessionEndpoint = "/api/v1/sessions/:id/compact"
+	CompactSessionMethod   = POST
+)
+
+type CompactSessionRequest struct {
+	ID string `json:"-"`
+}
+
+type CompactSessionResponse struct {
+	SessionID      string `json:"session_id"`
+	CompactedCount int    `json:"compacted_count"`
+}

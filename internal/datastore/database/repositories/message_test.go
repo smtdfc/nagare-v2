@@ -129,3 +129,22 @@ func TestDecodeMessages_RejectsUnknownAndMalformedRows(t *testing.T) {
 	_, err = DecodeMessages([]*models.Message{{Type: string(message.Text), Content: `{`}})
 	assert.Error(t, err)
 }
+
+func TestMessageRepository_DeleteByIDs(t *testing.T) {
+	repo, sessionRepo, sessionID := newMessageTestRepository(t)
+	ctx := context.Background()
+
+	first := message.NewTextMessage("one", message.User)
+	second := message.NewTextMessage("two", message.Agent)
+	third := message.NewTextMessage("three", message.Agent)
+	require.NoError(t, repo.CreateBatch(ctx, sessionID, []message.Message{first, second, third}))
+
+	require.NoError(t, repo.DeleteByIDs(ctx, []string{first.GetID()}))
+	require.NoError(t, repo.DeleteByIDs(ctx, nil))
+
+	_, history, err := sessionRepo.GetByIDWithMessages(ctx, sessionID, nil, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, history, 2)
+	assert.Equal(t, "two", history[0].(*message.TextMessage).Content)
+	assert.Equal(t, "three", history[1].(*message.TextMessage).Content)
+}

@@ -76,3 +76,14 @@ func TestSessionEndpointConstants(t *testing.T) {
 	assert.Equal(t, PUT, UpdateSessionMethod)
 	assert.Equal(t, DELETE, DeleteSessionMethod)
 }
+
+func TestCompactSessionResponseJSON(t *testing.T) {
+	payload, err := json.Marshal(&CompactSessionResponse{SessionID: "session-1", CompactedCount: 12})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"session_id":"session-1","compacted_count":12}`, string(payload))
+}
+
+func TestCompactSessionEndpointConstants(t *testing.T) {
+	assert.Equal(t, "/api/v1/sessions/:id/compact", CompactSessionEndpoint)
+	assert.Equal(t, POST, CompactSessionMethod)
+}

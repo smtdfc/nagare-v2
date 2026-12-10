@@ -3,6 +3,8 @@ package conversation
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
@@ -275,4 +277,83 @@ func TestSessionManager_PreparePluginSessionChannelLifecycle(t *testing.T) {
 
 	_, err = manager.UpdateChannel(ctx, "missing", &active, nil)
 	assert.Equal(t, apperrors.ErrChannelNotFound, err)
+}
+
+func newCompactTestProvider(t *testing.T, db *bun.DB) *domains.ModelProvider {
+	t.Helper()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		flusher, _ := w.(http.Flusher)
+		for _, delta := range []string{"Summary", " done."} {
+			_, _ = fmt.Fprintf(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":%q}\n\n", delta)
+			flusher.Flush()
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	provider := &domains.ModelProvider{
+		Name:       "test",
+		BaseURL:    server.URL,
+		APIKey:     "test-key",
+		Compatible: domains.OpenAI,
+	}
+	require.NoError(t, repositories.NewModelProviderRepository(db).Create(context.Background(), provider))
+	return provider
+}
+
+func TestSessionManager_CompactSession(t *testing.T) {
+	manager, db := newSessionTestManager(t)
+	ctx := context.Background()
+	provider := newCompactTestProvider(t, db)
+
+	session, err := manager.CreateUserSession(ctx, &domains.Session{
+		Title:             "Chat",
+		CurrentModel:      "test-model",
+		CurrentProviderID: provider.ID,
+	})
+	require.NoError(t, err)
+
+	batch := make([]message.Message, 0, 15)
+	for i := 0; i < 15; i++ {
+		role := message.Agent
+		if i%2 == 0 {
+			role = message.User
+		}
+		batch = append(batch, message.NewTextMessage(fmt.Sprintf("message-%d", i), role))
+	}
+	require.NoError(t, repositories.NewMessageRepository(db).CreateBatch(ctx, session.ID, batch))
+
+	count, err := manager.CompactSession(ctx, session.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 5, count)
+
+	_, history, err := repositories.NewSessionRepository(db).GetByIDWithMessages(ctx, session.ID, nil, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, history, 11)
+
+	summary, ok := history[0].(*message.TextMessage)
+	require.True(t, ok)
+	assert.Equal(t, message.System, summary.Role)
+	assert.Contains(t, summary.Content, "[Conversation summary]")
+	assert.Contains(t, summary.Content, "Summary done.")
+	assert.Equal(t, "message-5", history[1].(*message.TextMessage).Content)
+}
+
+func TestSessionManager_CompactSessionTooShort(t *testing.T) {
+	manager, db := newSessionTestManager(t)
+	ctx := context.Background()
+
+	session, err := manager.CreateUserSession(ctx, &domains.Session{Title: "Chat"})
+	require.NoError(t, err)
+
+	batch := []message.Message{
+		message.NewTextMessage("one", message.User),
+		message.NewTextMessage("two", message.Agent),
+		message.NewTextMessage("three", message.Agent),
+	}
+	require.NoError(t, repositories.NewMessageRepository(db).CreateBatch(ctx, session.ID, batch))
+
+	_, err = manager.CompactSession(ctx, session.ID)
+	assert.Equal(t, apperrors.ErrNothingToCompact, err)
 }

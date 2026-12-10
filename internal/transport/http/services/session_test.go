@@ -2,6 +2,9 @@ package services
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
@@ -261,4 +264,49 @@ func TestSessionService_BadRequests(t *testing.T) {
 	gotDelete, err := service.DeleteSession(ctx, &rest.DeleteSessionRequest{})
 	assert.Nil(t, gotDelete)
 	assert.Equal(t, apperrors.ErrBadRequest, err)
+}
+
+func TestSessionService_Compact(t *testing.T) {
+	service, db := newTestSessionService(t)
+	ctx := context.Background()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		flusher, _ := w.(http.Flusher)
+		_, _ = fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Summary done.\"}\n\n")
+		flusher.Flush()
+	}))
+	t.Cleanup(server.Close)
+
+	provider := &domains.ModelProvider{
+		Name:       "test",
+		BaseURL:    server.URL,
+		APIKey:     "test-key",
+		Compatible: domains.OpenAI,
+	}
+	require.NoError(t, repositories.NewModelProviderRepository(db).Create(ctx, provider))
+
+	sessionRepo := repositories.NewSessionRepository(db)
+	session := &domains.Session{
+		Title:             "Chat",
+		Type:              domains.UserSession,
+		CurrentModel:      "test-model",
+		CurrentProviderID: provider.ID,
+	}
+	require.NoError(t, sessionRepo.Create(ctx, session))
+
+	batch := make([]message.Message, 0, 12)
+	for i := 0; i < 12; i++ {
+		batch = append(batch, message.NewTextMessage(fmt.Sprintf("message-%d", i), message.User))
+	}
+	require.NoError(t, repositories.NewMessageRepository(db).CreateBatch(ctx, session.ID, batch))
+
+	response, err := service.Compact(ctx, &rest.CompactSessionRequest{ID: session.ID})
+	require.NoError(t, err)
+	assert.Equal(t, session.ID, response.SessionID)
+	assert.Equal(t, 2, response.CompactedCount)
+
+	_, history, err := sessionRepo.GetByIDWithMessages(ctx, session.ID, nil, domains.UserSession)
+	require.NoError(t, err)
+	assert.Len(t, history, 11)
 }

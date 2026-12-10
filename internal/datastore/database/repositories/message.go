@@ -128,6 +128,18 @@ func (m *MessageRepository) DeleteBySessionID(ctx context.Context, sessionID str
 	return err
 }
 
+func (m *MessageRepository) DeleteByIDs(ctx context.Context, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+
+	_, err := m.db.NewDelete().
+		Model((*models.Message)(nil)).
+		Where("id IN (?)", bun.List(ids)).
+		Exec(ctx)
+	return err
+}
+
 // @Injectable
 func NewMessageRepository(db *bun.DB) *MessageRepository {
 	return &MessageRepository{db: db}

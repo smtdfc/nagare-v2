@@ -13,4 +13,6 @@ var (
 	ErrChatModelNotSet           = NewError("Chat model has not been set up. Please set it up before use.", 400)
 	ErrGetAdapterFailed          = NewError("Cannot get the model adapter at this time", 400)
 	ErrInvokeAgentFailed         = NewError("Cannot invoke the agent at this time", 400)
+	ErrNothingToCompact          = NewError("Conversation is too short to compact", 400)
+	ErrCompactConversationFailed = NewError("Cannot compact the conversation at this time", 400)
 )
