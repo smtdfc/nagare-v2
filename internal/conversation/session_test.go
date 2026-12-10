@@ -203,22 +203,11 @@ func TestSessionManager_PrepareConversationMissingSession(t *testing.T) {
 	assert.Equal(t, apperrors.ErrSessionNotFound, err)
 }
 
-func TestSessionManager_UserSessionCreatesChannel(t *testing.T) {
+func TestSessionManager_UserSessionHasNoChannel(t *testing.T) {
 	manager, _ := newSessionTestManager(t)
 	ctx := context.Background()
 
 	session, err := manager.CreateUserSession(ctx, &domains.Session{Title: "Chat"})
-	require.NoError(t, err)
-
-	channel, err := manager.GetChannelBySessionID(ctx, session.ID)
-	require.NoError(t, err)
-	assert.Equal(t, session.ID, channel.SessionID)
-	assert.Equal(t, "", channel.ExternalID)
-	assert.Equal(t, "", channel.PluginID)
-	assert.True(t, channel.IsActive)
-	assert.True(t, channel.AllowMessages)
-
-	_, err = manager.DeleteUserSession(ctx, session.ID)
 	require.NoError(t, err)
 
 	_, err = manager.GetChannelBySessionID(ctx, session.ID)

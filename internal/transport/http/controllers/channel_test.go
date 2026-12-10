@@ -20,9 +20,10 @@ import (
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
 )
 
-func newTestChannelController(t *testing.T) (*ChannelController, *conversation.SessionManager) {
+func newTestChannelController(t *testing.T) (*ChannelController, *conversation.SessionManager, *bun.DB) {
 	t.Helper()
 
 	db, err := database.InitDatabase(&filesystem.DataPaths{
@@ -45,14 +46,24 @@ func newTestChannelController(t *testing.T) (*ChannelController, *conversation.S
 		nil,
 	)
 	service := services.NewChannelService(manager, mappers.NewChannelMapper())
-	return NewChannelController(service), manager
+	return NewChannelController(service), manager, db
 }
 
 func TestChannelController_ListAndUpdate(t *testing.T) {
-	controller, manager := newTestChannelController(t)
+	controller, manager, db := newTestChannelController(t)
 	ctx := context.Background()
 
-	session, err := manager.CreateUserSession(ctx, &domains.Session{Title: "Chat"})
+	plugin := &domains.Plugin{
+		PackageName:     "com.example.telegram",
+		Name:            "Telegram",
+		Features:        []domains.Feature{domains.ChatFeature},
+		Version:         "1.0.0",
+		SignatureStatus: domains.SignatureStatusUnsigned,
+		IsActive:        true,
+	}
+	require.NoError(t, repositories.NewPluginRepository(db).Create(ctx, plugin))
+
+	session, err := manager.PreparePluginSession(ctx, "telegram:42", plugin.ID)
 	require.NoError(t, err)
 	channel, err := manager.GetChannelBySessionID(ctx, session.ID)
 	require.NoError(t, err)
@@ -77,7 +88,7 @@ func TestChannelController_ListAndUpdate(t *testing.T) {
 	require.NoError(t, json.NewDecoder(response.Body).Decode(&listPayload))
 	require.Len(t, listPayload.Data.Channels, 1)
 	assert.Equal(t, channel.ID, listPayload.Data.Channels[0].ID)
-	assert.Equal(t, "Chat", listPayload.Data.Channels[0].SessionTitle)
+	assert.Equal(t, "telegram:42", listPayload.Data.Channels[0].SessionTitle)
 	assert.True(t, listPayload.Data.Channels[0].IsActive)
 
 	request := httptest.NewRequest("PATCH", "/channels/"+channel.ID, strings.NewReader(`{"is_active":false}`))

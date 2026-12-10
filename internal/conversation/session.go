@@ -75,7 +75,7 @@ func (m *SessionManager) createSession(
 		return nil, apperrors.ErrCreateSessionFailed
 	}
 
-	if m.channelRepo != nil {
+	if m.channelRepo != nil && sessionType == domains.PluginSession {
 		channel := &domains.Channel{
 			SessionID:     entity.ID,
 			PluginID:      pluginID,

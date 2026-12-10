@@ -1,8 +1,8 @@
 package domains
 
-// Channel is the messaging link bound 1:1 to a session. Plugin sessions use
-// ExternalID as the identifier the plugin addresses its messages by (for
-// example a Telegram chat id); user sessions carry an empty ExternalID.
+// Channel is the messaging link bound 1:1 to a plugin session. ExternalID
+// is the identifier the plugin addresses its messages by (for example a
+// Telegram chat id). User sessions have no channel.
 type Channel struct {
 	ID            string
 	SessionID     string
