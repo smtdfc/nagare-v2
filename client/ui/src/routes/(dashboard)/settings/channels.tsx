@@ -102,9 +102,7 @@ function ChannelCard({
             checked={channel.allow_messages}
             disabled={isUpdating}
             aria-label="Allow plugin messages"
-            onCheckedChange={(checked) =>
-              onUpdate({ allowMessages: checked })
-            }
+            onCheckedChange={(checked) => onUpdate({ allowMessages: checked })}
           />
         </div>
       </div>
@@ -206,8 +204,8 @@ function RouteComponent() {
               </EmptyMedia>
               <EmptyTitle>No channels yet</EmptyTitle>
               <EmptyDescription>
-                Every conversation gets a channel. Channels appear here as
-                soon as a session is created.
+                Channels are created when a plugin connects a messaging channel
+                to a session.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
