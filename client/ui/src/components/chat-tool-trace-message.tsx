@@ -34,7 +34,7 @@ export function ChatToolTraceMessage({
       <TraceCollapsible>
         <TraceCollapsibleTrigger className="w-full cursor-pointer text-left">
           <TraceLine
-            status={hasResult ? (isError ? "error" : "done") : "running"}
+            status={hasResult ? (isError ? "error" : "pending") : "running"}
           >
             <TraceIcon>
               <Wrench

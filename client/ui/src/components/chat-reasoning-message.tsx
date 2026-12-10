@@ -23,7 +23,7 @@ export function ChatReasoningMessage({
   const isOpen = open ?? running;
 
   const line = (
-    <TraceLine status={running ? "running" : "done"}>
+    <TraceLine status={running ? "running" : "pending"}>
       <TraceIcon>
         <ChevronRightIcon
           className={`size-3.5 text-muted-foreground transition-transform ${
