@@ -1,5 +1,5 @@
 import { Session } from "@nagare-app/dtos";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   SidebarMenuAction,
   SidebarMenuButton,
@@ -17,7 +17,7 @@ import {
 } from "./ui/dropdown-menu";
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { DeleteSessionDialog } from "./delete-session-dialog";
-import { Input } from "./ui/input";
+import { RenameTitleInput } from "./rename-title-input";
 import { toast } from "./ui/toast";
 import { getErrorMessage } from "@/lib/error";
 import { queryClient } from "@/lib/query-client";
@@ -38,27 +38,15 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [draftTitle, setDraftTitle] = useState(session.title);
   const [isRenaming, setIsRenaming] = useState(false);
-  const editingRef = useRef(false);
 
   const startRename = () => {
-    setDraftTitle(session.title);
-    editingRef.current = true;
     setIsEditing(true);
   };
 
-  const cancelRename = () => {
-    editingRef.current = false;
-    setIsEditing(false);
-  };
-
-  const commitRename = async () => {
-    if (!editingRef.current) return;
-    editingRef.current = false;
+  const commitRename = async (title: string) => {
     setIsEditing(false);
 
-    const title = draftTitle.trim();
     if (!title || title === session.title) return;
 
     setIsRenaming(true);
@@ -114,21 +102,12 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
   if (isEditing) {
     return (
       <SidebarMenuItem>
-        <Input
-          value={draftTitle}
+        <RenameTitleInput
+          initialTitle={session.title}
           disabled={isRenaming}
-          autoFocus
-          onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => setDraftTitle(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              void commitRename();
-            } else if (event.key === "Escape") {
-              cancelRename();
-            }
-          }}
-          onBlur={() => void commitRename()}
-          aria-label="Session title"
+          ariaLabel="Session title"
+          onCommit={(title) => void commitRename(title)}
+          onCancel={() => setIsEditing(false)}
         />
       </SidebarMenuItem>
     );

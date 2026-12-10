@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, useMatch, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   MoreVerticalIcon,
   PencilIcon,
@@ -9,6 +9,7 @@ import {
 import type { Session } from "@nagare-app/dtos";
 
 import { DeleteSessionDialog } from "@/components/delete-session-dialog";
+import { RenameTitleInput } from "@/components/rename-title-input";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,7 +18,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
 import { getErrorMessage } from "@/lib/error";
@@ -39,37 +39,24 @@ function Layout() {
   const navigate = useNavigate();
 
   const [isEditingTitle, setIsEditingTitle] = useState(false);
-  const [draftTitle, setDraftTitle] = useState("");
   const [isRenaming, setIsRenaming] = useState(false);
-  const editingTitleRef = useRef(false);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    editingTitleRef.current = false;
     setIsEditingTitle(false);
     setDeleteOpen(false);
   }, [id]);
 
   const startRename = () => {
     if (!session) return;
-    setDraftTitle(session.title);
-    editingTitleRef.current = true;
     setIsEditingTitle(true);
   };
 
-  const cancelRename = () => {
-    editingTitleRef.current = false;
-    setIsEditingTitle(false);
-  };
-
-  const commitRename = async () => {
-    if (!editingTitleRef.current) return;
-    editingTitleRef.current = false;
+  const commitRename = async (title: string) => {
     setIsEditingTitle(false);
 
-    const title = draftTitle.trim();
     if (!session || !title || title === session.title) return;
 
     setIsRenaming(true);
@@ -127,21 +114,12 @@ function Layout() {
         <SidebarTrigger />
         {isEditingTitle ? (
           <div className="w-56 max-w-[50vw]">
-            <Input
-              value={draftTitle}
+            <RenameTitleInput
+              initialTitle={session?.title ?? ""}
               disabled={isRenaming}
-              autoFocus
-              onFocus={(event) => event.currentTarget.select()}
-              onChange={(event) => setDraftTitle(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  void commitRename();
-                } else if (event.key === "Escape") {
-                  cancelRename();
-                }
-              }}
-              onBlur={() => void commitRename()}
-              aria-label="Conversation title"
+              ariaLabel="Conversation title"
+              onCommit={(title) => void commitRename(title)}
+              onCancel={() => setIsEditingTitle(false)}
             />
           </div>
         ) : (
