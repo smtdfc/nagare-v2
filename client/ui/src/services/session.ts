@@ -5,6 +5,8 @@ import {
   ApproveHILResponse,
   CancelInvocationEndpoint,
   CancelInvocationResponse,
+  CompactSessionEndpoint,
+  CompactSessionResponse,
   CreateSessionEndpoint,
   CreateSessionRequest,
   CreateSessionResponse,
@@ -130,6 +132,19 @@ export class SessionService {
       );
 
       return resp.data.session as Session;
+    } catch (err) {
+      throw err;
+    }
+  }
+
+  static async compactSession(id: string) {
+    try {
+      const resp = await post<undefined, CompactSessionResponse>(
+        CompactSessionEndpoint.replace(":id", id),
+        undefined,
+      );
+
+      return resp.data;
     } catch (err) {
       throw err;
     }

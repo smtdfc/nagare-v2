@@ -14,10 +14,21 @@ import { ConversationMessage } from "@/types/conversation-message";
 import { ModelData } from "@/types/model";
 import type { Session } from "@nagare-app/dtos";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Loader2Icon, OctagonXIcon, RotateCwIcon } from "lucide-react";
+import { Loader2Icon, OctagonXIcon, RotateCwIcon, ShrinkIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+
+const compactKeepRecentMessages = 10;
 
 export const Route = createFileRoute("/(dashboard)/conversation/$id")({
   component: RouteComponent,
@@ -77,6 +88,8 @@ function RouteComponent() {
   const [isSending, setIsSending] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [compactOpen, setCompactOpen] = useState(false);
+  const [isCompacting, setIsCompacting] = useState(false);
   const [historyError, setHistoryError] = useState<unknown>(null);
   const [historyAttempt, setHistoryAttempt] = useState(0);
   const [isRetrying, setIsRetrying] = useState(false);
@@ -173,6 +186,29 @@ function RouteComponent() {
       });
     } finally {
       setIsCancelling(false);
+    }
+  };
+
+  const handleCompact = async () => {
+    setIsCompacting(true);
+    try {
+      const result = await SessionService.compactSession(id);
+      const history = await SessionService.getHistory(id);
+      setMessages(history);
+      setCompactOpen(false);
+      toast.add({
+        type: "success",
+        description: `Conversation compacted — ${result.compacted_count} messages summarized.`,
+        priority: "high",
+      });
+    } catch (error) {
+      toast.add({
+        type: "error",
+        description: getErrorMessage(error),
+        priority: "high",
+      });
+    } finally {
+      setIsCompacting(false);
     }
   };
 
@@ -327,6 +363,31 @@ function RouteComponent() {
         <div className="relative min-h-0 flex-1 overflow-hidden">
           <ChatView messages={messages} sessionID={id} isStreaming={isStreaming} />
         </div>
+        <div className="flex justify-end px-8 pb-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={
+              messages.length <= compactKeepRecentMessages ||
+              isStreaming ||
+              isSending ||
+              isCompacting
+            }
+            title={
+              messages.length > compactKeepRecentMessages
+                ? "Summarize older messages into a compact summary"
+                : "Nothing to compact yet"
+            }
+            onClick={() => setCompactOpen(true)}
+          >
+            {isCompacting ? (
+              <Loader2Icon className="animate-spin" />
+            ) : (
+              <ShrinkIcon />
+            )}
+            Compact
+          </Button>
+        </div>
         <div className="shrink-0 p-8 pt-0">
           <ChatComposer
             key={id}
@@ -344,6 +405,40 @@ function RouteComponent() {
             }
           />
         </div>
+
+        <AlertDialog
+          open={compactOpen}
+          onOpenChange={(open) => {
+            if (!open && !isCompacting) setCompactOpen(false);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Compact conversation?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Older messages will be replaced by a summary generated with
+                the summary model (or this session's model). The most recent
+                messages are kept unchanged.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isCompacting}>
+                Cancel
+              </AlertDialogCancel>
+              <Button
+                disabled={isCompacting}
+                onClick={() => void handleCompact()}
+              >
+                {isCompacting ? (
+                  <Loader2Icon className="animate-spin" />
+                ) : (
+                  <ShrinkIcon />
+                )}
+                Compact
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </MessageScrollerProvider>
   );
