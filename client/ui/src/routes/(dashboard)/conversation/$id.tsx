@@ -14,7 +14,12 @@ import { ConversationMessage } from "@/types/conversation-message";
 import { ModelData } from "@/types/model";
 import type { Session } from "@nagare-app/dtos";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Loader2Icon, OctagonXIcon, RotateCwIcon, ShrinkIcon } from "lucide-react";
+import {
+  Loader2Icon,
+  OctagonXIcon,
+  RotateCwIcon,
+  ShrinkIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertDialog,
@@ -29,6 +34,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 
 const compactKeepRecentMessages = 10;
+
+const historyPageSize = 50;
 
 export const Route = createFileRoute("/(dashboard)/conversation/$id")({
   component: RouteComponent,
@@ -84,6 +91,8 @@ function RouteComponent() {
   const flushed = useRef(false);
   const sending = useRef(false);
   const compactingRef = useRef(false);
+  const loadingOlderRef = useRef(false);
+  const hasMoreOlderRef = useRef(true);
   const stream = useRef<ConversationSubscription | null>(null);
   const [invokeID, setInvokeID] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -118,9 +127,7 @@ function RouteComponent() {
       queryClient.setQueryData<Session[]>(
         sessionsQuery.queryKey,
         (currentList = []) =>
-          currentList.map((item) =>
-            item.id === updated.id ? updated : item,
-          ),
+          currentList.map((item) => (item.id === updated.id ? updated : item)),
       );
     },
     [id],
@@ -174,6 +181,7 @@ function RouteComponent() {
   const reloadHistory = useCallback(async () => {
     try {
       const history = await SessionService.getHistory(id);
+      hasMoreOlderRef.current = history.length >= historyPageSize;
       setMessages(history);
     } catch (error) {
       toast.add({
@@ -183,6 +191,38 @@ function RouteComponent() {
       });
     }
   }, [id, setMessages]);
+
+  const loadOlderHistory = useCallback(async () => {
+    if (loadingOlderRef.current || !hasMoreOlderRef.current) return;
+
+    const oldest = messages[0];
+    if (!oldest) return;
+
+    loadingOlderRef.current = true;
+    try {
+      const older = await SessionService.getHistory(id, oldest.id);
+      if (older.length < historyPageSize) {
+        hasMoreOlderRef.current = false;
+      }
+      if (older.length > 0) {
+        setMessages((current) => {
+          const seen = new Set(current.map((message) => message.id));
+          return [
+            ...older.filter((message) => !seen.has(message.id)),
+            ...current,
+          ];
+        });
+      }
+    } catch (error) {
+      toast.add({
+        type: "error",
+        description: getErrorMessage(error),
+        priority: "high",
+      });
+    } finally {
+      loadingOlderRef.current = false;
+    }
+  }, [id, messages]);
 
   const handleCancel = async () => {
     if (!invokeID || isCancelling) return;
@@ -346,6 +386,8 @@ function RouteComponent() {
     setIsCompacting(false);
     setCompactOpen(false);
     compactingRef.current = false;
+    loadingOlderRef.current = false;
+    hasMoreOlderRef.current = true;
     flushed.current = false;
     sending.current = false;
     setInvokeID("");
@@ -357,6 +399,7 @@ function RouteComponent() {
     void SessionService.getHistory(id)
       .then((history) => {
         if (cancelled) return;
+        hasMoreOlderRef.current = history.length >= historyPageSize;
         setHistoryError(null);
         setIsRetrying(false);
         setMessages((current) => {
@@ -422,33 +465,14 @@ function RouteComponent() {
     <MessageScrollerProvider>
       <div className="relative flex h-dvh w-full flex-col overflow-hidden">
         <div className="relative min-h-0 flex-1 overflow-hidden">
-          <ChatView messages={messages} sessionID={id} isStreaming={isStreaming} />
+          <ChatView
+            messages={messages}
+            sessionID={id}
+            isStreaming={isStreaming}
+            onScrollToStart={loadOlderHistory}
+          />
         </div>
-        <div className="flex justify-end px-8 pb-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={
-              messages.length <= compactKeepRecentMessages ||
-              isStreaming ||
-              isSending ||
-              isCompacting
-            }
-            title={
-              messages.length > compactKeepRecentMessages
-                ? "Summarize older messages into a compact summary"
-                : "Nothing to compact yet"
-            }
-            onClick={() => setCompactOpen(true)}
-          >
-            {isCompacting ? (
-              <Loader2Icon className="animate-spin" />
-            ) : (
-              <ShrinkIcon />
-            )}
-            Compact
-          </Button>
-        </div>
+
         <div className="shrink-0 p-8 pt-0">
           <ChatComposer
             key={id}
@@ -477,8 +501,8 @@ function RouteComponent() {
             <AlertDialogHeader>
               <AlertDialogTitle>Compact conversation?</AlertDialogTitle>
               <AlertDialogDescription>
-                Older messages will be replaced by a summary generated with
-                the summary model (or this session's model). The most recent
+                Older messages will be replaced by a summary generated with the
+                summary model (or this session's model). The most recent
                 messages are kept unchanged.
               </AlertDialogDescription>
             </AlertDialogHeader>

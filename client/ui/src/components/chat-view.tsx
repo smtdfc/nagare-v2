@@ -18,6 +18,7 @@ type ChatViewProps = {
   messages: ConversationMessage[];
   sessionID?: string;
   isStreaming?: boolean;
+  onScrollToStart?: () => void;
 };
 
 function awaitingModelOutput(messages: ConversationMessage[]): boolean {
@@ -39,6 +40,7 @@ export const ChatView = memo(function ChatView({
   messages,
   sessionID,
   isStreaming = false,
+  onScrollToStart,
 }: ChatViewProps) {
   const shouldReduceMotion = useReducedMotion();
   const toolCalls = new Set<string>();
@@ -54,7 +56,11 @@ export const ChatView = memo(function ChatView({
 
   return (
     <MessageScroller>
-      <MessageScrollerViewport>
+      <MessageScrollerViewport
+        onScroll={(event) => {
+          if (event.currentTarget.scrollTop <= 64) onScrollToStart?.();
+        }}
+      >
         <MessageScrollerContent className="gap-3 px-8 pt-0 pb-10">
           {messages.map((message, index) => {
             if (message.type === "ToolPromote") {
