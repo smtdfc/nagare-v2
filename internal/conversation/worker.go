@@ -192,6 +192,28 @@ func (w *Worker) Do() {
 	}
 
 	w.logger.Info("subscribed", "event", eventbus.SendConversationMessageEvent)
+
+	_, err = w.eventBus.Subscribe(eventbus.CompactConversationEvent, func(payload any) {
+		envelope, ok := payload.(eventbus.Payload)
+		if !ok {
+			w.logger.Error("invalid compact-conversation payload", "type", payload)
+			return
+		}
+
+		data, err := eventbus.DecodePayload[eventbus.CompactConversation](envelope)
+		if err != nil {
+			w.logger.Error("decode compact-conversation payload failed", "err", err)
+			return
+		}
+
+		go w.handleCompactConversationEvent(context.Background(), &data)
+	})
+	if err != nil {
+		w.logger.Error("subscribe compact failed", "err", err)
+		return
+	}
+
+	w.logger.Info("subscribed", "event", eventbus.CompactConversationEvent)
 }
 
 // @Injectable

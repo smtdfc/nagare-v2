@@ -78,9 +78,9 @@ func TestSessionEndpointConstants(t *testing.T) {
 }
 
 func TestCompactSessionResponseJSON(t *testing.T) {
-	payload, err := json.Marshal(&CompactSessionResponse{SessionID: "session-1", CompactedCount: 12})
+	payload, err := json.Marshal(&CompactSessionResponse{SessionID: "session-1", InvokeID: "invoke-1"})
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"session_id":"session-1","compacted_count":12}`, string(payload))
+	assert.JSONEq(t, `{"session_id":"session-1","invoke_id":"invoke-1"}`, string(payload))
 }
 
 func TestCompactSessionEndpointConstants(t *testing.T) {

@@ -238,14 +238,25 @@ func (m *SessionService) Compact(ctx context.Context, request *rest.CompactSessi
 		return nil, apperrors.ErrBadRequest
 	}
 
-	count, err := m.sessionMgr.CompactSession(ctx, request.ID)
+	session, err := m.sessionMgr.GetUserSession(ctx, request.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	invokeID := uuid.NewString()
+	err = m.eventBus.Publish(eventbus.CompactConversationEvent, eventbus.Payload{
+		Data: eventbus.CompactConversation{
+			InvokeID:  invokeID,
+			SessionID: session.ID,
+		},
+	})
 	if err != nil {
 		return nil, err
 	}
 
 	return &rest.CompactSessionResponse{
-		SessionID:      request.ID,
-		CompactedCount: count,
+		SessionID: session.ID,
+		InvokeID:  invokeID,
 	}, nil
 }
 

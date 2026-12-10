@@ -15,6 +15,8 @@ const (
 
 const SendConversationMessageEvent = "eventbus:conversation:send"
 
+const CompactConversationEvent = "eventbus:conversation:compact"
+
 const ApprovalEvent = "eventbus:hil:approval"
 
 type Approval struct {
@@ -29,4 +31,9 @@ type SendConversationMessage struct {
 	ChannelID string
 	Role      ConversationRole
 	Message   []message.Message
+}
+
+type CompactConversation struct {
+	InvokeID  string
+	SessionID string
 }

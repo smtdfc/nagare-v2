@@ -3,26 +3,18 @@ package conversation
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/smtdfc/nagare/core/datastore/database/repositories"
 	"github.com/smtdfc/nagare/core/domains"
 	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/modelprovider"
-	"github.com/smtdfc/nagare/core/modelprovider/adapters"
 	"github.com/smtdfc/nagare/core/settings"
 	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 )
 
 const prepareMessageLimit = 40
-
-const compactKeepRecentMessages = 10
-
-const compactPrompt = "Summarize the conversation below so the assistant can continue seamlessly after compaction. Preserve goals, facts, decisions, file paths, commands, tool outcomes, open tasks, and user preferences. Be concise but complete, and do not add information that is not in the conversation."
-
-const compactSummaryPrefix = "[Conversation summary]"
 
 type SessionManager struct {
 	logger      *logger.Logger
@@ -359,134 +351,6 @@ func (m *SessionManager) EnsureChannelAllowsMessages(ctx context.Context, sessio
 	}
 
 	return nil
-}
-
-func truncateRunes(s string, limit int) string {
-	runes := []rune(s)
-	if len(runes) <= limit {
-		return s
-	}
-
-	return string(runes[:limit]) + "…"
-}
-
-func buildCompactionTranscript(messages []message.Message) string {
-	var builder strings.Builder
-	for _, msg := range messages {
-		var line string
-		switch v := msg.(type) {
-		case *message.TextMessage:
-			line = fmt.Sprintf("%s: %s", v.Role, truncateRunes(v.Content, 2000))
-		case *message.ToolCallMessage:
-			line = fmt.Sprintf("tool call: %s(%s)", v.Name, truncateRunes(v.RawArguments, 500))
-		case *message.ToolCallResultMessage:
-			line = fmt.Sprintf("tool result %s: %s", v.Name, truncateRunes(v.Result, 2000))
-		case *message.CronJobTriggerMessage:
-			line = fmt.Sprintf("cron job: %s", truncateRunes(v.Prompt, 500))
-		default:
-			// Reasoning and lifecycle messages carry no durable facts beyond the exchanges above.
-			continue
-		}
-		builder.WriteString(line)
-		builder.WriteString("\n\n")
-	}
-
-	return strings.TrimSpace(builder.String())
-}
-
-func (m *SessionManager) CompactSession(ctx context.Context, sessionID string) (int, error) {
-	session, err := m.getSession(ctx, sessionID, domains.UserSession)
-	if err != nil {
-		return 0, err
-	}
-
-	_, messages, err := m.sessionRepo.GetByIDWithMessages(ctx, sessionID, nil, domains.UserSession)
-	if err != nil {
-		if errors.Is(err, repositories.ErrNotFound) {
-			return 0, apperrors.ErrSessionNotFound
-		}
-		m.logError("get messages for compaction failed", "err", err, "session_id", sessionID)
-		return 0, apperrors.ErrCompactConversationFailed
-	}
-	if len(messages) <= compactKeepRecentMessages {
-		return 0, apperrors.ErrNothingToCompact
-	}
-
-	compacted := messages[:len(messages)-compactKeepRecentMessages]
-
-	providerID, model := session.CurrentProviderID, session.CurrentModel
-	if m.settingMgr != nil {
-		convSettings, err := m.settingMgr.GetConversationSetting(ctx)
-		if err != nil {
-			m.logError("get conversation settings for compaction failed", "err", err)
-			return 0, apperrors.ErrCompactConversationFailed
-		}
-		if convSettings.SummaryModelProvider != "" && convSettings.SummaryModel != "" {
-			providerID, model = convSettings.SummaryModelProvider, convSettings.SummaryModel
-		}
-	}
-	if providerID == "" {
-		return 0, apperrors.ErrChatModelProviderNotSet
-	}
-	if model == "" {
-		return 0, apperrors.ErrChatModelNotSet
-	}
-	if m.providerMgr == nil {
-		return 0, apperrors.ErrGetAdapterFailed
-	}
-
-	adapter, err := m.providerMgr.GetAdapter(ctx, providerID)
-	if err != nil {
-		return 0, err
-	}
-	if adapter == nil {
-		return 0, apperrors.ErrGetAdapterFailed
-	}
-
-	stream, err := adapter.Invoke(ctx, []message.Message{
-		message.NewTextMessage(compactPrompt, message.System),
-		message.NewTextMessage(buildCompactionTranscript(compacted), message.User),
-	}, &adapters.InvokeConfig{Model: model})
-	if err != nil {
-		m.logError("invoke summary model failed", "err", err, "session_id", sessionID)
-		return 0, apperrors.ErrCompactConversationFailed
-	}
-
-	var summaryBuilder strings.Builder
-	for chunk := range stream {
-		switch v := chunk.(type) {
-		case *message.TextMessage:
-			summaryBuilder.WriteString(v.Content)
-		case *message.ResponseFailedMessage:
-			m.logError("summary model failed", "err", v.Error, "session_id", sessionID)
-			return 0, apperrors.ErrCompactConversationFailed
-		}
-	}
-
-	summaryText := strings.TrimSpace(summaryBuilder.String())
-	if summaryText == "" {
-		m.logError("summary model returned empty summary", "session_id", sessionID)
-		return 0, apperrors.ErrCompactConversationFailed
-	}
-
-	summary := message.NewTextMessage(compactSummaryPrefix+"\n\n"+summaryText, message.System)
-	summary.CreatedAt = compacted[0].GetCreatedAt()
-
-	ids := make([]string, len(compacted))
-	for i, msg := range compacted {
-		ids[i] = msg.GetID()
-	}
-
-	if err := m.messageRepo.CreateBatch(ctx, sessionID, []message.Message{summary}); err != nil {
-		m.logError("save compaction summary failed", "err", err, "session_id", sessionID)
-		return 0, apperrors.ErrCompactConversationFailed
-	}
-	if err := m.messageRepo.DeleteByIDs(ctx, ids); err != nil {
-		m.logError("delete compacted messages failed", "err", err, "session_id", sessionID)
-		return 0, apperrors.ErrCompactConversationFailed
-	}
-
-	return len(compacted), nil
 }
 
 func (m *SessionManager) prepareConversation(ctx context.Context, sessionID string) (*domains.Conversation, error) {

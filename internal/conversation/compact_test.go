@@ -1,0 +1,139 @@
+package conversation
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/smtdfc/nagare/core/datastore/database/repositories"
+	"github.com/smtdfc/nagare/core/domains"
+	apperrors "github.com/smtdfc/nagare/core/errors"
+	"github.com/smtdfc/nagare/core/eventbus"
+	"github.com/smtdfc/nagare/core/queues"
+	"github.com/smtdfc/nagare/pkgs/message"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func newCompactProviderServer(t *testing.T) *httptest.Server {
+	t.Helper()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		flusher, _ := w.(http.Flusher)
+		for _, delta := range []string{"Summary", " done."} {
+			_, _ = fmt.Fprintf(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":%q}\n\n", delta)
+			flusher.Flush()
+		}
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func TestWorker_CompactConversation(t *testing.T) {
+	providerServer := newCompactProviderServer(t)
+	worker, bus, sessionMgr, _, _, provider, db := newTestWorker(t, providerServer.URL, 1)
+	ctx := t.Context()
+
+	session, err := sessionMgr.CreateUserSession(ctx, &domains.Session{
+		Title:             "Chat",
+		CurrentModel:      "test-model",
+		CurrentProviderID: provider.ID,
+	})
+	require.NoError(t, err)
+
+	batch := make([]message.Message, 0, 15)
+	for i := 0; i < 15; i++ {
+		role := message.Agent
+		if i%2 == 0 {
+			role = message.User
+		}
+		batch = append(batch, message.NewTextMessage(fmt.Sprintf("message-%d", i), role))
+	}
+	require.NoError(t, repositories.NewMessageRepository(db).CreateBatch(ctx, session.ID, batch))
+
+	chunks := make(chan queues.ConversationMessageChunk, 16)
+	go worker.conversationMessageQueue.Consume(ctx, func(chunk queues.ConversationMessageChunk) {
+		chunks <- chunk
+	})
+
+	worker.Do()
+	require.NoError(t, bus.Publish(eventbus.CompactConversationEvent, eventbus.Payload{
+		Data: eventbus.CompactConversation{InvokeID: "compact-1", SessionID: session.ID},
+	}))
+
+	started := false
+	ended := false
+	deadline := time.After(5 * time.Second)
+	for !ended {
+		select {
+		case chunk := <-chunks:
+			switch chunk.Chunk.GetType() {
+			case message.AgentStarted:
+				started = true
+			case message.AgentEnded:
+				ended = true
+				assert.True(t, chunk.Chunk.(*message.AgentEndedMessage).IsSuccess)
+			}
+		case <-deadline:
+			t.Fatal("compact did not finish")
+		}
+	}
+	assert.True(t, started)
+
+	_, history, err := repositories.NewSessionRepository(db).GetByIDWithMessages(ctx, session.ID, nil, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, history, 11)
+
+	summary, ok := history[0].(*message.TextMessage)
+	require.True(t, ok)
+	assert.Equal(t, message.System, summary.Role)
+	assert.Contains(t, summary.Content, "[Conversation summary]")
+	assert.Contains(t, summary.Content, "Summary done.")
+	assert.Equal(t, "message-5", history[1].(*message.TextMessage).Content)
+}
+
+func TestWorker_CompactConversationTooShort(t *testing.T) {
+	providerServer := newCompactProviderServer(t)
+	worker, bus, sessionMgr, _, _, provider, db := newTestWorker(t, providerServer.URL, 1)
+	ctx := t.Context()
+
+	session, err := sessionMgr.CreateUserSession(ctx, &domains.Session{
+		Title:             "Chat",
+		CurrentModel:      "test-model",
+		CurrentProviderID: provider.ID,
+	})
+	require.NoError(t, err)
+
+	batch := []message.Message{
+		message.NewTextMessage("one", message.User),
+		message.NewTextMessage("two", message.Agent),
+		message.NewTextMessage("three", message.Agent),
+	}
+	require.NoError(t, repositories.NewMessageRepository(db).CreateBatch(ctx, session.ID, batch))
+
+	chunks := make(chan queues.ConversationMessageChunk, 16)
+	go worker.conversationMessageQueue.Consume(ctx, func(chunk queues.ConversationMessageChunk) {
+		chunks <- chunk
+	})
+
+	worker.Do()
+	require.NoError(t, bus.Publish(eventbus.CompactConversationEvent, eventbus.Payload{
+		Data: eventbus.CompactConversation{InvokeID: "compact-short", SessionID: session.ID},
+	}))
+
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case chunk := <-chunks:
+			if chunk.Chunk.GetType() == message.AgentInvocationError {
+				assert.Equal(t, apperrors.ErrNothingToCompact.Error(), chunk.Chunk.(*message.AgentInvocationErrorMessage).Error)
+				return
+			}
+		case <-deadline:
+			t.Fatal("compact did not fail fast")
+		}
+	}
+}

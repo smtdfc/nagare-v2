@@ -152,6 +152,6 @@ type CompactSessionRequest struct {
 }
 
 type CompactSessionResponse struct {
-	SessionID      string `json:"session_id"`
-	CompactedCount int    `json:"compacted_count"`
+	SessionID string `json:"session_id"`
+	InvokeID  string `json:"invoke_id"`
 }
