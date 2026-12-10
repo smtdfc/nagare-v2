@@ -46,13 +46,14 @@ export function RenameSessionDialog({
         if (!next && !isRenaming) onOpenChange(false);
       }}
     >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (canSubmit) onConfirm(trimmed);
-        }}
-      >
-        <DialogContent>
+      <DialogContent>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSubmit) onConfirm(trimmed);
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Rename conversation</DialogTitle>
             <DialogDescription>
@@ -89,8 +90,8 @@ export function RenameSessionDialog({
               Rename
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </form>
+        </form>
+      </DialogContent>
     </Dialog>
   );
 }
