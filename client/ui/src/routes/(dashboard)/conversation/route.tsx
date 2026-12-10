@@ -1,7 +1,6 @@
 import { createFileRoute, Outlet, useMatch, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  Loader2Icon,
   MoreVerticalIcon,
   PencilIcon,
   ShrinkIcon,
@@ -9,15 +8,7 @@ import {
 } from "lucide-react";
 import type { Session } from "@nagare-app/dtos";
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { DeleteSessionDialog } from "@/components/delete-session-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -200,37 +191,13 @@ function Layout() {
         <Outlet />
       </div>
 
-      <AlertDialog
+      <DeleteSessionDialog
         open={deleteOpen}
-        onOpenChange={(open) => {
-          if (!open && !isDeleting) setDeleteOpen(false);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {session
-                ? `"${session.title}" and its history will be permanently deleted. This cannot be undone.`
-                : "This conversation and its history will be permanently deleted. This cannot be undone."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              disabled={isDeleting}
-              onClick={() => void handleDelete()}
-            >
-              {isDeleting ? (
-                <Loader2Icon className="animate-spin" />
-              ) : (
-                "Delete"
-              )}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        sessionTitle={session?.title}
+        isDeleting={isDeleting}
+        onOpenChange={setDeleteOpen}
+        onConfirm={() => void handleDelete()}
+      />
     </>
   );
 }

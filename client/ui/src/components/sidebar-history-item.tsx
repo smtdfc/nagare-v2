@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { DeleteSessionDialog } from "./delete-session-dialog";
 import { Input } from "./ui/input";
 import { toast } from "./ui/toast";
 import { getErrorMessage } from "@/lib/error";
@@ -35,6 +36,7 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
     shouldThrow: false,
   });
   const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState(session.title);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -93,6 +95,7 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
       });
       queryClient.removeQueries({ queryKey: ["chat", session.id] });
       void queryClient.invalidateQueries({ queryKey: sessionsQuery.queryKey });
+      setConfirmDeleteOpen(false);
 
       if (activeChatMatch?.params.id === session.id) {
         await navigate({ to: "/" });
@@ -164,13 +167,21 @@ export function SidebarHistoryItem({ session }: SidebarHistoryItemProps) {
           <DropdownMenuItem
             variant="destructive"
             disabled={isDeleting}
-            onClick={() => void handleDelete()}
+            onClick={() => setConfirmDeleteOpen(true)}
           >
             <Trash2Icon />
             <span>Delete</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <DeleteSessionDialog
+        open={confirmDeleteOpen}
+        sessionTitle={session.title}
+        isDeleting={isDeleting}
+        onOpenChange={setConfirmDeleteOpen}
+        onConfirm={() => void handleDelete()}
+      />
     </SidebarMenuItem>
   );
 }
