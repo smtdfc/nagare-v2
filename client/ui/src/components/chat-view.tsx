@@ -58,7 +58,7 @@ export const ChatView = memo(function ChatView({
     <MessageScroller>
       <MessageScrollerViewport
         onScroll={(event) => {
-          if (event.currentTarget.scrollTop <= 64) onScrollToStart?.();
+          if (event.currentTarget.scrollTop <= 400) onScrollToStart?.();
         }}
       >
         <MessageScrollerContent className="gap-3 px-8 pt-0 pb-10">
