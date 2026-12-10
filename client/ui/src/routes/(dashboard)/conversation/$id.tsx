@@ -313,6 +313,31 @@ function RouteComponent() {
   }, [id, onStream, applyModel]);
 
   useEffect(() => {
+    const handler = () => {
+      if (
+        messages.length > compactKeepRecentMessages &&
+        !isStreaming &&
+        !isSending &&
+        !isCompacting
+      ) {
+        setCompactOpen(true);
+      } else {
+        toast.add({
+          type: "info",
+          description:
+            messages.length > compactKeepRecentMessages
+              ? "Cannot compact while a response is in progress."
+              : "Nothing to compact yet.",
+          priority: "high",
+        });
+      }
+    };
+    window.addEventListener("nagare:compact-conversation", handler);
+    return () =>
+      window.removeEventListener("nagare:compact-conversation", handler);
+  }, [messages.length, isStreaming, isSending, isCompacting]);
+
+  useEffect(() => {
     setMessages([]);
     setIsSending(false);
     setIsStreaming(false);
