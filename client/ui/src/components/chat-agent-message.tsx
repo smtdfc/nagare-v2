@@ -1,11 +1,27 @@
 import { memo } from "react";
+import { ShrinkIcon } from "lucide-react";
 import { ConversationMessage } from "@/types/conversation-message";
 import { ChatCronJobCreatedMessage } from "./chat-cronjob-created-message";
 import { ChatHILApprovalMessage } from "./chat-hil-approval-message";
 import { ChatReasoningMessage } from "./chat-reasoning-message";
 import { ChatToolTraceMessage } from "./chat-tool-trace-message";
 import { Markdown } from "./markdown";
+import { Separator } from "./ui/separator";
 import { isTextMessage } from "@/lib/conversation";
+
+function ConversationCheckpoint() {
+  return (
+    <div
+      className="flex items-center gap-3 py-1 text-muted-foreground"
+      aria-label="Conversation compacted"
+    >
+      <Separator className="flex-1" />
+      <ShrinkIcon className="size-3.5 shrink-0" />
+      <span className="text-xs">Conversation compacted</span>
+      <Separator className="flex-1" />
+    </div>
+  );
+}
 
 export const ChatAgentMessage = memo(function ChatAgentMessage({
   message,
@@ -18,6 +34,14 @@ export const ChatAgentMessage = memo(function ChatAgentMessage({
   toolResult?: ConversationMessage;
   sessionID?: string;
 }) {
+  if (
+    isTextMessage(message) &&
+    message.role === "system" &&
+    message.content.startsWith("[Conversation summary]")
+  ) {
+    return <ConversationCheckpoint />;
+  }
+
   if (isTextMessage(message)) {
     return <Markdown>{message.content}</Markdown>;
   }
