@@ -83,6 +83,7 @@ function RouteComponent() {
   ]);
   const flushed = useRef(false);
   const sending = useRef(false);
+  const compactingRef = useRef(false);
   const stream = useRef<ConversationSubscription | null>(null);
   const [invokeID, setInvokeID] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -170,6 +171,19 @@ function RouteComponent() {
     void sendText(data.text, data.modelData);
   };
 
+  const reloadHistory = useCallback(async () => {
+    try {
+      const history = await SessionService.getHistory(id);
+      setMessages(history);
+    } catch (error) {
+      toast.add({
+        type: "error",
+        description: getErrorMessage(error),
+        priority: "high",
+      });
+    }
+  }, [id, setMessages]);
+
   const handleCancel = async () => {
     if (!invokeID || isCancelling) return;
 
@@ -178,6 +192,11 @@ function RouteComponent() {
       await SessionService.cancelInvocation(id, invokeID);
       setInvokeID("");
       setIsStreaming(false);
+      if (compactingRef.current) {
+        compactingRef.current = false;
+        setIsCompacting(false);
+        void reloadHistory();
+      }
     } catch (error) {
       toast.add({
         type: "error",
@@ -191,24 +210,20 @@ function RouteComponent() {
 
   const handleCompact = async () => {
     setIsCompacting(true);
+    compactingRef.current = true;
     try {
       const result = await SessionService.compactSession(id);
-      const history = await SessionService.getHistory(id);
-      setMessages(history);
+      setInvokeID(result.invoke_id);
+      setIsStreaming(true);
       setCompactOpen(false);
-      toast.add({
-        type: "success",
-        description: `Conversation compacted — ${result.compacted_count} messages summarized.`,
-        priority: "high",
-      });
     } catch (error) {
+      compactingRef.current = false;
+      setIsCompacting(false);
       toast.add({
         type: "error",
         description: getErrorMessage(error),
         priority: "high",
       });
-    } finally {
-      setIsCompacting(false);
     }
   };
 
@@ -224,10 +239,28 @@ function RouteComponent() {
       ) {
         setInvokeID("");
         setIsStreaming(false);
+        if (compactingRef.current) {
+          compactingRef.current = false;
+          setIsCompacting(false);
+          if (message.type === "AgentEnded" && message.is_success) {
+            toast.add({
+              type: "success",
+              description: "Conversation compacted.",
+              priority: "high",
+            });
+          } else {
+            toast.add({
+              type: "error",
+              description: message.error,
+              priority: "high",
+            });
+          }
+          void reloadHistory();
+        }
       }
       addMessage(message);
     },
-    [addMessage],
+    [addMessage, reloadHistory],
   );
 
   useEffect(() => {
@@ -285,6 +318,9 @@ function RouteComponent() {
     setIsStreaming(false);
     setIsCancelling(false);
     setHistoryError(null);
+    setIsCompacting(false);
+    setCompactOpen(false);
+    compactingRef.current = false;
     flushed.current = false;
     sending.current = false;
     setInvokeID("");
