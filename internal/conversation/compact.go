@@ -173,7 +173,6 @@ func (w *Worker) handleCompactConversationEvent(ctx context.Context, data *event
 	}
 
 	summary := message.NewTextMessage(compactSummaryPrefix+"\n\n"+summaryText, message.System)
-	summary.CreatedAt = compacted[0].GetCreatedAt()
 
 	ids := make([]string, len(compacted))
 	for i, msg := range compacted {

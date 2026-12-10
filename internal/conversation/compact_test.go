@@ -87,12 +87,12 @@ func TestWorker_CompactConversation(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, history, 11)
 
-	summary, ok := history[0].(*message.TextMessage)
+	summary, ok := history[len(history)-1].(*message.TextMessage)
 	require.True(t, ok)
 	assert.Equal(t, message.System, summary.Role)
 	assert.Contains(t, summary.Content, "[Conversation summary]")
 	assert.Contains(t, summary.Content, "Summary done.")
-	assert.Equal(t, "message-5", history[1].(*message.TextMessage).Content)
+	assert.Equal(t, "message-5", history[0].(*message.TextMessage).Content)
 }
 
 func TestWorker_CompactConversationTooShort(t *testing.T) {
