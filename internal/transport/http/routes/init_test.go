@@ -123,7 +123,7 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 		message.NewTextMessage("second", message.Agent),
 	}
 	require.NoError(t, repositories.NewMessageRepository(db).CreateBatch(t.Context(), id, messages))
-	historyURL := fmt.Sprintf("%s?cursor=%s", "/api/v1/sessions/"+id+"/history", messages[0].GetID())
+	historyURL := fmt.Sprintf("%s?cursor=%s", "/api/v1/sessions/"+id+"/history", messages[1].GetID())
 	historyResponse, err := app.Test(httptest.NewRequest(string(rest.GetHistoryMethod), historyURL, nil))
 	require.NoError(t, err)
 	assert.Equal(t, fiber.StatusOK, historyResponse.StatusCode)
@@ -135,7 +135,7 @@ func TestNewRouterInitializer_RegistersModelProviderRoute(t *testing.T) {
 	}
 	require.NoError(t, json.NewDecoder(historyResponse.Body).Decode(&historyPayload))
 	require.Len(t, historyPayload.Data.Messages, 1)
-	assert.Equal(t, "second", historyPayload.Data.Messages[0]["content"])
+	assert.Equal(t, "first", historyPayload.Data.Messages[0]["content"])
 
 	deleteRequest := httptest.NewRequest(string(rest.DeleteSessionMethod), "/api/v1/sessions/"+id, nil)
 	deleteResponse, err := app.Test(deleteRequest)

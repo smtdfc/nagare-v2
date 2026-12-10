@@ -90,12 +90,13 @@ func (m *SessionRepository) GetByID(ctx context.Context, id string) (*domains.Se
 	return m.mapToDomain(&model), nil
 }
 
-func (m *SessionRepository) GetByIDWithMessages(
+const historyPageSize = 50
+
+func (m *SessionRepository) loadSessionWithMessages(
 	ctx context.Context,
 	id string,
-	cursor *string,
 	sessionType domains.SessionType,
-) (*domains.Session, []message.Message, error) {
+) (*models.Session, []*models.Message, error) {
 	var model models.Session
 	query := m.db.NewSelect().Model(&model).
 		Relation("Messages", func(q *bun.SelectQuery) *bun.SelectQuery {
@@ -106,15 +107,27 @@ func (m *SessionRepository) GetByIDWithMessages(
 		query = query.Where("type = ?", m.mapTypeToModel(sessionType))
 	}
 
-	err := query.Scan(ctx)
-	if err != nil {
+	if err := query.Scan(ctx); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil, ErrNotFound
 		}
 		return nil, nil, err
 	}
 
-	rows := model.Messages
+	return &model, model.Messages, nil
+}
+
+func (m *SessionRepository) GetByIDWithMessages(
+	ctx context.Context,
+	id string,
+	cursor *string,
+	sessionType domains.SessionType,
+) (*domains.Session, []message.Message, error) {
+	model, rows, err := m.loadSessionWithMessages(ctx, id, sessionType)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	if cursor != nil {
 		index := -1
 		for i, row := range rows {
@@ -126,14 +139,35 @@ func (m *SessionRepository) GetByIDWithMessages(
 		if index == -1 {
 			return nil, nil, ErrMessageCursorNotFound
 		}
-		rows = rows[index+1:]
+		rows = rows[:index]
+	}
+
+	if len(rows) > historyPageSize {
+		rows = rows[len(rows)-historyPageSize:]
 	}
 
 	messages, err := DecodeMessages(rows)
 	if err != nil {
 		return nil, nil, err
 	}
-	return m.mapToDomain(&model), messages, nil
+	return m.mapToDomain(model), messages, nil
+}
+
+func (m *SessionRepository) GetAllMessages(
+	ctx context.Context,
+	id string,
+	sessionType domains.SessionType,
+) (*domains.Session, []message.Message, error) {
+	model, rows, err := m.loadSessionWithMessages(ctx, id, sessionType)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	messages, err := DecodeMessages(rows)
+	if err != nil {
+		return nil, nil, err
+	}
+	return m.mapToDomain(model), messages, nil
 }
 
 func (m *SessionRepository) GetRecentMessages(ctx context.Context, sessionID string, limit int) ([]message.Message, error) {

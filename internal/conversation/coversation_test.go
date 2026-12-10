@@ -63,11 +63,11 @@ func TestConversationManager_AddBatchMessagesAndGetHistory(t *testing.T) {
 	assert.Equal(t, "world", history.Messages[1].(*message.TextMessage).Content)
 	assert.Equal(t, message.Reasoning, history.Messages[2].GetType())
 
-	cursor := messages[0].GetID()
+	cursor := messages[2].GetID()
 	history, err = manager.GetUserHistory(ctx, session.ID, &cursor)
 	require.NoError(t, err)
 	require.Len(t, history.Messages, 2)
-	assert.Equal(t, "world", history.Messages[0].(*message.TextMessage).Content)
+	assert.Equal(t, "hello", history.Messages[0].(*message.TextMessage).Content)
 }
 
 func TestConversationManager_Errors(t *testing.T) {

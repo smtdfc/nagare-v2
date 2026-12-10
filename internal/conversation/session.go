@@ -148,6 +148,26 @@ func (m *SessionManager) getSessionWithMessages(
 	return session, messages, nil
 }
 
+func (m *SessionManager) getSessionWithAllMessages(
+	ctx context.Context,
+	id string,
+	sessionType domains.SessionType,
+) (*domains.Session, []message.Message, error) {
+	session, messages, err := m.sessionRepo.GetAllMessages(ctx, id, sessionType)
+	if errors.Is(err, repositories.ErrNotFound) {
+		return nil, nil, apperrors.ErrSessionNotFound
+	}
+	if err != nil {
+		m.logError("get all session messages failed", "err", err, "id", id, "type", sessionType)
+		return nil, nil, apperrors.ErrGetSessionFailed
+	}
+	if sessionType != "" && session.Type != sessionType {
+		return nil, nil, apperrors.ErrSessionNotFound
+	}
+
+	return session, messages, nil
+}
+
 func (m *SessionManager) GetUserSessionWithMessages(
 	ctx context.Context,
 	id string,

@@ -144,7 +144,7 @@ func TestSessionController_GetHistory_Cursor(t *testing.T) {
 
 	app := fiber.New()
 	app.Get("/sessions/:id/history", controller.GetHistory)
-	request := httptest.NewRequest("GET", "/sessions/"+session.ID+"/history?cursor="+messages[0].GetID(), nil)
+	request := httptest.NewRequest("GET", "/sessions/"+session.ID+"/history?cursor="+messages[1].GetID(), nil)
 	response, err := app.Test(request)
 
 	require.NoError(t, err)
@@ -159,7 +159,7 @@ func TestSessionController_GetHistory_Cursor(t *testing.T) {
 	}
 	require.NoError(t, json.NewDecoder(response.Body).Decode(&payload))
 	require.Len(t, payload.Data.Messages, 1)
-	assert.Equal(t, "second", payload.Data.Messages[0].Content)
+	assert.Equal(t, "first", payload.Data.Messages[0].Content)
 }
 
 func TestSessionController_SendMessage(t *testing.T) {

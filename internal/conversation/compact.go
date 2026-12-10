@@ -95,7 +95,7 @@ func (w *Worker) handleCompactConversationEvent(ctx context.Context, data *event
 
 	emit(message.NewAgentStartedMessage())
 
-	session, messages, err := w.sessionMgr.getSessionWithMessages(runCtx, data.SessionID, nil, domains.UserSession)
+	session, messages, err := w.sessionMgr.getSessionWithAllMessages(runCtx, data.SessionID, domains.UserSession)
 	if err != nil {
 		fail(err)
 		return

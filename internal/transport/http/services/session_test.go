@@ -126,12 +126,12 @@ func TestSessionService_GetHistory_WithCursor(t *testing.T) {
 	}
 	require.NoError(t, repositories.NewMessageRepository(db).CreateBatch(ctx, created.Session.ID, messages))
 
-	cursor := messages[0].GetID()
+	cursor := messages[1].GetID()
 	response, err := service.GetHistory(ctx, &rest.GetHistoryRequest{ID: created.Session.ID, Cursor: &cursor})
 
 	require.NoError(t, err)
 	require.Len(t, response.Messages, 1)
-	assert.Equal(t, "second", response.Messages[0].(*message.TextMessage).Content)
+	assert.Equal(t, "first", response.Messages[0].(*message.TextMessage).Content)
 
 	emptyCursor := ""
 	response, err = service.GetHistory(ctx, &rest.GetHistoryRequest{ID: created.Session.ID, Cursor: &emptyCursor})

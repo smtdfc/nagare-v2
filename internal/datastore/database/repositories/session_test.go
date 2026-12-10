@@ -108,11 +108,17 @@ func TestSessionRepository_GetByIDWithMessages_CursorAndType(t *testing.T) {
 	require.Len(t, gotMessages, 3)
 	assert.Equal(t, "first", gotMessages[0].(*message.TextMessage).Content)
 
-	cursor := messages[0].GetID()
-	_, afterCursor, err := sessionRepo.GetByIDWithMessages(ctx, user.ID, &cursor, domains.UserSession)
+	cursor := messages[2].GetID()
+	_, beforeCursor, err := sessionRepo.GetByIDWithMessages(ctx, user.ID, &cursor, domains.UserSession)
 	require.NoError(t, err)
-	require.Len(t, afterCursor, 2)
-	assert.Equal(t, "second", afterCursor[0].(*message.TextMessage).Content)
+	require.Len(t, beforeCursor, 2)
+	assert.Equal(t, "first", beforeCursor[0].(*message.TextMessage).Content)
+	assert.Equal(t, "second", beforeCursor[1].(*message.TextMessage).Content)
+
+	firstCursor := messages[0].GetID()
+	_, beforeFirst, err := sessionRepo.GetByIDWithMessages(ctx, user.ID, &firstCursor, domains.UserSession)
+	require.NoError(t, err)
+	assert.Len(t, beforeFirst, 0)
 
 	_, _, err = sessionRepo.GetByIDWithMessages(ctx, user.ID, nil, domains.PluginSession)
 	assert.ErrorIs(t, err, ErrNotFound)
@@ -191,4 +197,35 @@ func TestSessionRepository_UpdateDeleteMissingRows(t *testing.T) {
 
 	assert.ErrorIs(t, repo.Update(context.Background(), &domains.Session{ID: "missing", Title: "Nope"}), ErrNotFound)
 	assert.ErrorIs(t, repo.Delete(context.Background(), "missing"), ErrNotFound)
+}
+
+func TestSessionRepository_GetByIDWithMessages_LatestPage(t *testing.T) {
+	sessionRepo, db := newSessionTestRepository(t)
+	ctx := context.Background()
+	user := &domains.Session{Title: "User", Type: domains.UserSession}
+	require.NoError(t, sessionRepo.Create(ctx, user))
+
+	messageRepo := NewMessageRepository(db)
+	batch := make([]message.Message, 0, 55)
+	for i := 0; i < 55; i++ {
+		batch = append(batch, message.NewTextMessage(fmt.Sprintf("message-%d", i), message.User))
+	}
+	require.NoError(t, messageRepo.CreateBatch(ctx, user.ID, batch))
+
+	_, latest, err := sessionRepo.GetByIDWithMessages(ctx, user.ID, nil, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, latest, 50)
+	assert.Equal(t, "message-5", latest[0].(*message.TextMessage).Content)
+	assert.Equal(t, "message-54", latest[49].(*message.TextMessage).Content)
+
+	cursor := batch[5].GetID()
+	_, older, err := sessionRepo.GetByIDWithMessages(ctx, user.ID, &cursor, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, older, 5)
+	assert.Equal(t, "message-0", older[0].(*message.TextMessage).Content)
+	assert.Equal(t, "message-4", older[4].(*message.TextMessage).Content)
+
+	_, all, err := sessionRepo.GetAllMessages(ctx, user.ID, domains.UserSession)
+	require.NoError(t, err)
+	assert.Len(t, all, 55)
 }
