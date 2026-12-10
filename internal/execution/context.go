@@ -3,16 +3,37 @@ package execution
 import (
 	"context"
 
+	"github.com/smtdfc/nagare/core/cronjob"
 	"github.com/smtdfc/nagare/core/hil"
 	"github.com/smtdfc/nagare/core/tool"
 )
 
 type Context struct {
 	context.Context
-	ToolMgr   *tool.Manager
-	HIL       *hil.Manager
-	sessionID string
-	invokeID  string
+	ToolMgr         *tool.Manager
+	HIL             *hil.Manager
+	CronJobMgr      *cronjob.Manager
+	CronJobNotifier *cronjob.Notifier
+	sessionID       string
+	invokeID        string
+}
+
+func (c *Context) WithCronJobNotifier(notifier *cronjob.Notifier) *Context {
+	c.CronJobNotifier = notifier
+	return c
+}
+
+func (c *Context) WithCronJobManager(mgr *cronjob.Manager) *Context {
+	c.CronJobMgr = mgr
+	return c
+}
+
+func (c *Context) GetCronJobMgr() *cronjob.Manager {
+	return c.CronJobMgr
+}
+
+func (c *Context) GetCronJobNotifier() *cronjob.Notifier {
+	return c.CronJobNotifier
 }
 
 func (c *Context) WithToolManager(toolMgr *tool.Manager) *Context {

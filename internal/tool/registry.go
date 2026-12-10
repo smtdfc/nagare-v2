@@ -244,6 +244,7 @@ func init() {
 	toolRegistry.Register(builtins.GetCurrentTimeTool, false)
 	toolRegistry.Register(toolSearchTool, false)
 	toolRegistry.Register(executeTool, false)
+	toolRegistry.Register(builtins.CreateCronjobTool, false)
 
 	toolRegistry.Register(builtins.ReadFileTool, true)
 	toolRegistry.Register(builtins.ListDirectoryTool, true)

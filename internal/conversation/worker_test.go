@@ -65,7 +65,7 @@ func newTestWorker(t *testing.T, providerURL string, poolSize int) (*Worker, *ev
 	t.Cleanup(pluginQueue.Close)
 	pool := agent.NewAgentPool(&configuration.Configuration{AgentPoolSize: poolSize}, log)
 	registry := NewInvocationRegistry()
-	worker := NewWorker(log, bus, registry, pool, providerMgr, sessionMgr, conversationMgr, chunkQueue, pluginQueue, tool.NewToolManager(nil, nil), nil)
+	worker := NewWorker(log, bus, registry, pool, providerMgr, sessionMgr, conversationMgr, chunkQueue, pluginQueue, tool.NewToolManager(), nil, nil, nil)
 	return worker, bus, sessionMgr, registry, pool, provider, db
 }
 
@@ -361,9 +361,15 @@ loop:
 		}
 	}
 
-	_, history, err := repositories.NewSessionRepository(db).GetByIDWithMessages(t.Context(), session.ID, nil, domains.UserSession)
-	require.NoError(t, err)
-	require.Len(t, history, 3)
+	var history []message.Message
+	require.Eventually(t, func() bool {
+		_, msgs, err := repositories.NewSessionRepository(db).GetByIDWithMessages(t.Context(), session.ID, nil, domains.UserSession)
+		if err != nil {
+			return false
+		}
+		history = msgs
+		return len(msgs) == 3
+	}, 2*time.Second, 10*time.Millisecond)
 	assert.Equal(t, "question", history[0].(*message.TextMessage).Content)
 	assert.Equal(t, message.Reasoning, history[1].GetType())
 	assert.Equal(t, "hmm ok", history[1].(*message.ReasoningMessage).Content)

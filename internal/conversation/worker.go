@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/smtdfc/nagare/core/agent"
+	"github.com/smtdfc/nagare/core/cronjob"
 	apperrors "github.com/smtdfc/nagare/core/errors"
 	"github.com/smtdfc/nagare/core/eventbus"
 	"github.com/smtdfc/nagare/core/execution"
@@ -27,6 +28,8 @@ type Worker struct {
 	conversationMgr    *ConversationManager
 	toolMgr            *tool.Manager
 	hil                *hil.Manager
+	cronJobMgr         *cronjob.Manager
+	cronJobNotifier    *cronjob.Notifier
 	agentPool          *agent.Pool
 
 	conversationMessageQueue queues.ConversationMessageQueue
@@ -116,6 +119,8 @@ func (w *Worker) handleSendConversationEvent(ctx context.Context, _ string, data
 	executeCtx := execution.NewContext(toolCtx).
 		WithToolManager(w.toolMgr).
 		WithHIL(w.hil).
+		WithCronJobManager(w.cronJobMgr).
+		WithCronJobNotifier(w.cronJobNotifier).
 		WithSession(data.SessionID, data.InvokeID)
 	for _, input := range data.Message {
 		input.SetInvokeID(data.InvokeID)
@@ -229,6 +234,8 @@ func NewWorker(
 	pluginMessageQueue queues.PluginMessageQueue,
 	toolMgr *tool.Manager,
 	hil *hil.Manager,
+	cronJobMgr *cronjob.Manager,
+	cronJobNotifier *cronjob.Notifier,
 ) *Worker {
 	return &Worker{
 		logger:                   log,
@@ -242,5 +249,7 @@ func NewWorker(
 		pluginMessageQueue:       pluginMessageQueue,
 		toolMgr:                  toolMgr,
 		hil:                      hil,
+		cronJobMgr:               cronJobMgr,
+		cronJobNotifier:          cronJobNotifier,
 	}
 }
