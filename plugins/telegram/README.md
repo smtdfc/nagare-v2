@@ -42,8 +42,13 @@ go build -o /tmp/nagare-telegram .
 go test ./...
 ```
 
-Package it with the plugin builder in `pkgs/plugin/builder`: run `Build` from
-this directory with your signing private key. It compiles the Go source to
-the `bin` paths declared in `metadata.json`, signs the binary and the
-archive, and produces the `.nagare_plugin` file to install from
-**Settings → Plugin settings** (upload, or local path on desktop).
+Package it with the Nagare CLI from this directory:
+
+```sh
+nagare plugin build [--sign <private-key>]
+```
+
+It compiles the Go source to the `bin` paths declared in `metadata.json`,
+signs the binary, packs the `.nagare_plugin` archive, and signs the archive
+when `--sign` is given. Install the result from **Settings → Plugin
+settings** (upload, or local path on desktop).
