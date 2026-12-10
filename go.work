@@ -20,4 +20,5 @@ use (
 	./pkgs/queue
 	./pkgs/security
 	./pkgs/system
+	./plugins/telegram
 )
