@@ -148,3 +148,30 @@ func TestMessageRepository_DeleteByIDs(t *testing.T) {
 	assert.Equal(t, "two", history[0].(*message.TextMessage).Content)
 	assert.Equal(t, "three", history[1].(*message.TextMessage).Content)
 }
+
+func TestMessageRepository_DeleteBySessionID(t *testing.T) {
+	repo, sessionRepo, sessionID := newMessageTestRepository(t)
+	ctx := context.Background()
+
+	other := &domains.Session{Title: "Other", Type: domains.UserSession}
+	require.NoError(t, sessionRepo.Create(ctx, other))
+
+	require.NoError(t, repo.CreateBatch(ctx, sessionID, []message.Message{
+		message.NewTextMessage("one", message.User),
+		message.NewTextMessage("two", message.Agent),
+	}))
+	require.NoError(t, repo.CreateBatch(ctx, other.ID, []message.Message{
+		message.NewTextMessage("kept", message.Agent),
+	}))
+
+	require.NoError(t, repo.DeleteBySessionID(ctx, sessionID))
+
+	_, history, err := sessionRepo.GetByIDWithMessages(ctx, sessionID, nil, domains.UserSession)
+	require.NoError(t, err)
+	assert.Len(t, history, 0)
+
+	_, otherHistory, err := sessionRepo.GetByIDWithMessages(ctx, other.ID, nil, domains.UserSession)
+	require.NoError(t, err)
+	require.Len(t, otherHistory, 1)
+	assert.Equal(t, "kept", otherHistory[0].(*message.TextMessage).Content)
+}
