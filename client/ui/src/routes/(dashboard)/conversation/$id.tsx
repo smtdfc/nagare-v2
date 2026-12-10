@@ -462,7 +462,7 @@ function RouteComponent() {
   }
 
   return (
-    <MessageScrollerProvider>
+    <MessageScrollerProvider autoScroll>
       <div className="relative flex h-dvh w-full flex-col overflow-hidden">
         <div className="relative min-h-0 flex-1 overflow-hidden">
           <ChatView
