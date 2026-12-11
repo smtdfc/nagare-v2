@@ -6,7 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/smtdfc/nagare/core/eventbus"
+	"github.com/smtdfc/nagare/core/hil"
+	"github.com/smtdfc/nagare/core/queues"
+	"github.com/smtdfc/nagare/pkgs/logger"
+	"github.com/smtdfc/nagare/pkgs/message"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -139,13 +145,14 @@ func TestSearchFilesTool_MissingRoot(t *testing.T) {
 	assert.Empty(t, parsed.Matches)
 }
 
-func TestGetWorkingDirectoryTool(t *testing.T) {
-	out, err := GetWorkingDirectoryTool.Execute(context.Background(), `{}`)
+func TestGetDirectoriesTool(t *testing.T) {
+	out, err := GetDirectoriesTool.Execute(context.Background(), `{}`)
 	require.NoError(t, err)
 
-	var parsed GetWorkingDirectoryOutput
+	var parsed GetDirectoriesOutput
 	require.NoError(t, json.Unmarshal([]byte(out), &parsed))
-	assert.NotEmpty(t, parsed.Path)
+	assert.NotEmpty(t, parsed.WorkingDirectory)
+	assert.NotEmpty(t, parsed.Directories.Home)
 }
 
 func TestGetEnvTool(t *testing.T) {
@@ -157,6 +164,117 @@ func TestGetEnvTool(t *testing.T) {
 	var parsed GetEnvOutput
 	require.NoError(t, json.Unmarshal([]byte(out), &parsed))
 	assert.Equal(t, "value-123", parsed.Value)
+}
+
+func TestReadFileTool_Range(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "f.txt")
+	require.NoError(t, os.WriteFile(path, []byte("l1\nl2\nl3\nl4\nl5"), 0o644))
+
+	out, err := ReadFileTool.Execute(context.Background(), `{"path":"`+path+`","offset":2,"limit":2}`)
+	require.NoError(t, err)
+
+	var parsed ReadFileOutput
+	require.NoError(t, json.Unmarshal([]byte(out), &parsed))
+	assert.Equal(t, "l2\nl3", parsed.Content)
+	assert.Equal(t, 5, parsed.TotalLines)
+}
+
+func approveHilRequests(t *testing.T, mgr *hil.Manager, q queues.ConversationMessageQueue, count int) {
+	t.Helper()
+	go func() {
+		for i := 0; i < count; i++ {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			chunk, err := q.Pop(ctx)
+			cancel()
+			if err != nil {
+				return
+			}
+			req, ok := chunk.Chunk.(*message.HumanApprovalRequestMessage)
+			if !ok {
+				return
+			}
+			_ = mgr.Respond(context.Background(), eventbus.Approval{RequestID: req.RequestID, Approved: true})
+		}
+	}()
+}
+
+func newHilTestManager(t *testing.T) (*hil.Manager, queues.ConversationMessageQueue) {
+	t.Helper()
+	bus := eventbus.ProvideEventBus()
+	t.Cleanup(bus.Close)
+	q := queues.NewConversationMessageQueue()
+	t.Cleanup(q.Close)
+	mgr := hil.NewManager(logger.NewLogger(), bus, q, nil, nil, nil)
+	t.Cleanup(mgr.Close)
+	return mgr, q
+}
+
+func TestEditFileTool_UniqueReplace(t *testing.T) {
+	mgr, q := newHilTestManager(t)
+	approveHilRequests(t, mgr, q, 1)
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "f.txt")
+	require.NoError(t, os.WriteFile(path, []byte("hello world"), 0o644))
+
+	ctx := hil.WithManager(context.Background(), mgr, "session-1", "invoke-1")
+	out, err := EditFileTool.Execute(ctx, `{"path":"`+path+`","old_string":"world","new_string":"there"}`)
+	require.NoError(t, err)
+
+	var parsed EditFileOutput
+	require.NoError(t, json.Unmarshal([]byte(out), &parsed))
+	assert.Equal(t, 1, parsed.Replacements)
+
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "hello there", string(data))
+}
+
+func TestEditFileTool_AmbiguousRequiresReplaceAll(t *testing.T) {
+	mgr, q := newHilTestManager(t)
+	approveHilRequests(t, mgr, q, 2)
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "f.txt")
+	require.NoError(t, os.WriteFile(path, []byte("x x"), 0o644))
+
+	ctx := hil.WithManager(context.Background(), mgr, "session-1", "invoke-1")
+	_, err := EditFileTool.Execute(ctx, `{"path":"`+path+`","old_string":"x","new_string":"y"}`)
+	require.ErrorContains(t, err, "appears 2 times")
+
+	out, err := EditFileTool.Execute(ctx, `{"path":"`+path+`","old_string":"x","new_string":"y","replace_all":true}`)
+	require.NoError(t, err)
+
+	var parsed EditFileOutput
+	require.NoError(t, json.Unmarshal([]byte(out), &parsed))
+	assert.Equal(t, 2, parsed.Replacements)
+
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "y y", string(data))
+}
+
+func TestSearchContentTool(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "a.go"), []byte("package a\nfunc Foo() {}\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "b.txt"), []byte("foo bar\n"), 0o644))
+
+	out, err := SearchContentTool.Execute(context.Background(), `{"root":"`+dir+`","pattern":"Foo"}`)
+	require.NoError(t, err)
+
+	var parsed SearchContentOutput
+	require.NoError(t, json.Unmarshal([]byte(out), &parsed))
+	require.Len(t, parsed.Matches, 1)
+	assert.Equal(t, filepath.Join(dir, "a.go"), parsed.Matches[0].Path)
+	assert.Equal(t, 2, parsed.Matches[0].Line)
+
+	out, err = SearchContentTool.Execute(context.Background(), `{"root":"`+dir+`","pattern":"foo","case_insensitive":true,"glob":"*.txt"}`)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal([]byte(out), &parsed))
+	require.Len(t, parsed.Matches, 1)
+	assert.Equal(t, filepath.Join(dir, "b.txt"), parsed.Matches[0].Path)
+	assert.Equal(t, 1, parsed.Matches[0].Line)
 }
 
 func TestGetEnvTool_MissingVar(t *testing.T) {

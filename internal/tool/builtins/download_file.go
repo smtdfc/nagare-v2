@@ -76,5 +76,5 @@ var DownloadFileTool = DefineTool(
 			Verified: result.Verified,
 		}, nil
 	},
-	[]base.ToolCategory{base.Network, base.FileSystem},
+	[]base.ToolCategory{base.Network, base.FsWrite},
 )

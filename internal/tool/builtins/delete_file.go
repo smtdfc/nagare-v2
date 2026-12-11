@@ -31,5 +31,5 @@ var DeleteFileTool = DefineTool(
 
 		return DeleteFileOutput{Path: input.Path}, nil
 	},
-	[]base.ToolCategory{base.FileSystem},
+	[]base.ToolCategory{base.FsOrganize},
 )
