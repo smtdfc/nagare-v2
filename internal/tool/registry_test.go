@@ -79,7 +79,7 @@ func TestRegistry_EmptyListIsNonNil(t *testing.T) {
 func TestRegistry_GetAvailableToolsMergesPromoted(t *testing.T) {
 	registry := NewToolRegistry()
 	registry.Register(&fakeTool{name: "get_os_info", categories: []base.ToolCategory{base.System}}, false)
-	registry.Register(&fakeTool{name: "read_file", categories: []base.ToolCategory{base.FileSystem}}, true)
+	registry.Register(&fakeTool{name: "read_file", categories: []base.ToolCategory{base.FsRead}}, true)
 	registry.Register(&fakeTool{name: "run_command", categories: []base.ToolCategory{base.Shell}}, true)
 
 	names := func(list []base.ITool[any, any]) []string {
@@ -98,13 +98,13 @@ func TestRegistry_GetAvailableToolsMergesPromoted(t *testing.T) {
 func TestRegistry_SearchByCategory(t *testing.T) {
 	registry := NewToolRegistry()
 	registry.Register(&fakeTool{name: "get_os_info", categories: []base.ToolCategory{base.System}}, false)
-	registry.Register(&fakeTool{name: "read_file", categories: []base.ToolCategory{base.FileSystem}}, true)
+	registry.Register(&fakeTool{name: "read_file", categories: []base.ToolCategory{base.FsRead}}, true)
 	registry.Register(&fakeTool{name: "run_command", categories: []base.ToolCategory{base.Shell}}, true)
 
-	matches := registry.Search([]string{"filesystem"})
+	matches := registry.Search([]string{"fs-read"})
 	require.Len(t, matches, 1)
 	assert.Equal(t, "read_file", matches[0].Name)
-	assert.Equal(t, []string{base.FileSystem}, matches[0].Categories)
+	assert.Equal(t, []string{base.FsRead}, matches[0].Categories)
 
 	all := registry.Search(nil)
 	require.Len(t, all, 2, "default and already promoted tools are not search results")
