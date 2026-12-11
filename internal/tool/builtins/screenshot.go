@@ -38,5 +38,5 @@ var ScreenshotTool = DefineTool(
 
 		return ScreenshotOutput{File: fileName}, nil
 	},
-	[]base.ToolCategory{base.System},
+	[]base.ToolCategory{base.Display},
 )
