@@ -31,3 +31,5 @@ dist-ssr
 # will have compiled files and executables
 /target/
 
+*.nagare_plugin
+pkg

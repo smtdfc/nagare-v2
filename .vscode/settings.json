@@ -8,6 +8,7 @@
         "fiberlogger",
         "fiberrecover",
         "gofiber",
+        "gopsutil",
         "httptransport",
         "internaleventbus",
         "invopop",
@@ -18,10 +19,13 @@
         "messageutils",
         "mldsa",
         "modelprovider",
+        "mymmrac",
         "nagare",
         "notnull",
         "nullzero",
         "pkgs",
+        "pmset",
+        "shirou",
         "smtdfc",
         "sqldb",
         "sqlitedialect",
@@ -29,8 +33,11 @@
         "stdhttp",
         "stretchr",
         "tauri",
+        "telego",
         "unlisten",
         "uptrace",
-        "VARCHAR"
+        "VARCHAR",
+        "xclip",
+        "xsel"
     ]
 }
