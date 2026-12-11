@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/smtdfc/nagare/core/datastore/database/repositories"
 	"github.com/smtdfc/nagare/core/eventbus"
 	"github.com/smtdfc/nagare/core/queues"
 	libeventbus "github.com/smtdfc/nagare/pkgs/eventbus"
+	"github.com/smtdfc/nagare/pkgs/logger"
 	"github.com/smtdfc/nagare/pkgs/message"
 )
 
@@ -18,9 +20,13 @@ var ErrApprovalTimeout = errors.New("hil: approval timed out")
 const defaultTimeout = 5 * time.Minute
 
 type Manager struct {
-	eventBus *eventbus.EventBus
-	queue    queues.ConversationMessageQueue
-	timeout  time.Duration
+	logger      *logger.Logger
+	eventBus    *eventbus.EventBus
+	queue       queues.ConversationMessageQueue
+	pluginQueue queues.PluginMessageQueue
+	sessionRepo *repositories.SessionRepository
+	channelRepo *repositories.ChannelRepository
+	timeout     time.Duration
 
 	mu        sync.Mutex
 	pending   map[string]chan eventbus.Approval
@@ -97,6 +103,20 @@ func (m *Manager) Request(
 		return eventbus.Approval{}, err
 	}
 
+	if m.pluginQueue != nil {
+		pluginID, channelID := m.resolvePluginTarget(ctx, sessionID)
+		if err := m.pluginQueue.Push(ctx, queues.PluginConversationChunk{
+			InvokeID:  invokeID,
+			SessionID: sessionID,
+			ChannelID: channelID,
+			PluginID:  pluginID,
+			Role:      eventbus.ConversationRoleUser,
+			Chunk:     request,
+		}); err != nil && m.logger != nil {
+			m.logger.Warn("queue plugin approval chunk failed", "err", err, "session_id", sessionID)
+		}
+	}
+
 	timer := time.NewTimer(m.timeout)
 	defer timer.Stop()
 
@@ -123,18 +143,46 @@ func (m *Manager) Close() {
 	m.mu.Unlock()
 }
 
+func (m *Manager) resolvePluginTarget(ctx context.Context, sessionID string) (string, string) {
+	pluginID := ""
+	if m.sessionRepo != nil {
+		if session, err := m.sessionRepo.GetByID(ctx, sessionID); err == nil {
+			pluginID = session.PluginID
+		}
+	}
+
+	channelID := ""
+	if m.channelRepo != nil {
+		if channel, err := m.channelRepo.GetBySessionID(ctx, sessionID); err == nil && channel != nil {
+			channelID = channel.ExternalID
+			if pluginID == "" {
+				pluginID = channel.PluginID
+			}
+		}
+	}
+
+	return pluginID, channelID
+}
+
 // @Injectable
 func NewManager(
+	log *logger.Logger,
 	eventBus *eventbus.EventBus,
 	queue queues.ConversationMessageQueue,
-
+	pluginQueue queues.PluginMessageQueue,
+	sessionRepo *repositories.SessionRepository,
+	channelRepo *repositories.ChannelRepository,
 ) *Manager {
 	ttl := defaultTimeout
 
 	return &Manager{
-		eventBus: eventBus,
-		queue:    queue,
-		timeout:  ttl,
-		pending:  make(map[string]chan eventbus.Approval),
+		logger:      log,
+		eventBus:    eventBus,
+		queue:       queue,
+		pluginQueue: pluginQueue,
+		sessionRepo: sessionRepo,
+		channelRepo: channelRepo,
+		timeout:     ttl,
+		pending:     make(map[string]chan eventbus.Approval),
 	}
 }
