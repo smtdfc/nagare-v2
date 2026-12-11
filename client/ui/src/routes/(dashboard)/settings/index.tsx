@@ -1,10 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MessagesSquareIcon, Plug2, RadioIcon } from "lucide-react";
 
-import {
-  SettingItem,
-  type SettingSection,
-} from "@/components/setting-item";
+import { SettingItem, type SettingSection } from "@/components/setting-item";
 
 export const Route = createFileRoute("/(dashboard)/settings/")({
   component: RouteComponent,
@@ -29,7 +26,7 @@ const settingSections: SettingSection[] = [
     category: "Integrations",
     items: [
       {
-        title: "Plugin settings",
+        title: "Plugin",
         description: "Install, update and toggle plugins.",
         icon: Plug2,
         to: "/settings/plugins",

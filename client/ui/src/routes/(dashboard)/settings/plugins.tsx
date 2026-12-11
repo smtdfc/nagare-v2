@@ -72,17 +72,6 @@ export const Route = createFileRoute("/(dashboard)/settings/plugins")({
   },
 });
 
-const featureLabels: Record<string, string> = {
-  chat: "Chat",
-  model_provider: "Model provider",
-  system_prompt: "System prompt",
-  plugin_tool: "Tools",
-};
-
-function featureLabel(feature: string) {
-  return featureLabels[feature] ?? feature;
-}
-
 function SignatureBadge({ status }: { status: string }) {
   const verified = status === "verified";
   const unverified = status === "unverified";
@@ -159,9 +148,6 @@ function PluginCard({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span>v{plugin.version || "—"}</span>
             {plugin.author ? <span>by {plugin.author}</span> : null}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
-              {plugin.packageName}
-            </code>
           </div>
         </div>
 
@@ -201,19 +187,6 @@ function PluginCard({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-
-      {plugin.features.length > 0 ? (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {plugin.features.map((feature) => (
-            <span
-              key={feature}
-              className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
-            >
-              {featureLabel(feature)}
-            </span>
-          ))}
-        </div>
-      ) : null}
 
       <div className="mt-3 border-t pt-3 text-xs text-muted-foreground">
         {plugin.isActive && runtime?.pid ? (
@@ -443,9 +416,7 @@ function InstallPluginDialog({
             Cancel
           </DialogClose>
           <Button
-            disabled={
-              (isDesktop ? !localPath.trim() : !file) || isPending
-            }
+            disabled={(isDesktop ? !localPath.trim() : !file) || isPending}
             onClick={() =>
               isDesktop ? localMutation.mutate() : saveMutation.mutate()
             }
@@ -461,7 +432,13 @@ function InstallPluginDialog({
 
 function RouteComponent() {
   const queryClient = useQueryClient();
-  const { data: plugins = [], isLoading, isFetching, error, refetch } = usePlugins();
+  const {
+    data: plugins = [],
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = usePlugins();
   const [installOpen, setInstallOpen] = useState(false);
   const [updateTarget, setUpdateTarget] = useState<Plugin | null>(null);
   const [uninstallTarget, setUninstallTarget] = useState<Plugin | null>(null);
@@ -552,59 +529,59 @@ function RouteComponent() {
           }
         />
 
-          {error ? (
-            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-16 text-center">
-              <OctagonXIcon className="size-6 text-destructive" />
-              <p className="text-sm font-medium">Failed to load plugins</p>
-              <p className="max-w-md text-xs text-muted-foreground">
-                {getErrorMessage(error)}
-              </p>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={isFetching}
-                onClick={() => void refetch()}
+        {error ? (
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-16 text-center">
+            <OctagonXIcon className="size-6 text-destructive" />
+            <p className="text-sm font-medium">Failed to load plugins</p>
+            <p className="max-w-md text-xs text-muted-foreground">
+              {getErrorMessage(error)}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              <RotateCwIcon className={cn(isFetching && "animate-spin")} />
+              Retry
+            </Button>
+          </div>
+        ) : isLoading ? (
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-32 rounded-xl" />
+            <Skeleton className="h-32 rounded-xl" />
+            <Skeleton className="h-32 rounded-xl" />
+          </div>
+        ) : plugins.length === 0 ? (
+          <Empty className="rounded-xl border border-dashed py-16">
+            <EmptyHeader>
+              <EmptyMedia
+                variant="icon"
+                className="rounded-full bg-muted text-muted-foreground"
               >
-                <RotateCwIcon className={cn(isFetching && "animate-spin")} />
-                Retry
-              </Button>
-            </div>
-          ) : isLoading ? (
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-32 rounded-xl" />
-              <Skeleton className="h-32 rounded-xl" />
-              <Skeleton className="h-32 rounded-xl" />
-            </div>
-          ) : plugins.length === 0 ? (
-            <Empty className="rounded-xl border border-dashed py-16">
-              <EmptyHeader>
-                <EmptyMedia
-                  variant="icon"
-                  className="rounded-full bg-muted text-muted-foreground"
-                >
-                  <PuzzleIcon className="size-5" />
-                </EmptyMedia>
-                <EmptyTitle>No plugins installed</EmptyTitle>
-                <EmptyDescription>
-                  Install a plugin package to add tools, model providers or
-                  chat features to Nagare.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {plugins.map((plugin) => (
-                <PluginCard
-                  key={plugin.id}
-                  plugin={plugin}
-                  isToggling={togglingID === plugin.id}
-                  onToggle={() => toggleMutation.mutate(plugin)}
-                  onUpdate={() => openUpdate(plugin)}
-                  onUninstall={() => setUninstallTarget(plugin)}
-                />
-              ))}
-            </div>
-          )}
+                <PuzzleIcon className="size-5" />
+              </EmptyMedia>
+              <EmptyTitle>No plugins installed</EmptyTitle>
+              <EmptyDescription>
+                Install a plugin package to add tools, model providers or chat
+                features to Nagare.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {plugins.map((plugin) => (
+              <PluginCard
+                key={plugin.id}
+                plugin={plugin}
+                isToggling={togglingID === plugin.id}
+                onToggle={() => toggleMutation.mutate(plugin)}
+                onUpdate={() => openUpdate(plugin)}
+                onUninstall={() => setUninstallTarget(plugin)}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       <InstallPluginDialog
@@ -636,7 +613,8 @@ function RouteComponent() {
               variant="destructive"
               disabled={uninstallMutation.isPending}
               onClick={() => {
-                if (uninstallTarget) uninstallMutation.mutate(uninstallTarget.id);
+                if (uninstallTarget)
+                  uninstallMutation.mutate(uninstallTarget.id);
               }}
             >
               {uninstallMutation.isPending ? (
