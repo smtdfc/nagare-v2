@@ -48,5 +48,5 @@ var AppendFileTool = DefineTool(
 
 		return AppendFileOutput{Path: input.Path, Bytes: written}, nil
 	},
-	[]base.ToolCategory{base.FileSystem},
+	[]base.ToolCategory{base.FsWrite},
 )

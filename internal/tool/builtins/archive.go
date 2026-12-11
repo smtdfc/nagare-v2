@@ -82,5 +82,5 @@ var ArchiveTool = DefineTool(
 			}, nil
 		}
 	},
-	[]base.ToolCategory{base.FileSystem},
+	[]base.ToolCategory{base.FsOrganize},
 )
