@@ -35,11 +35,11 @@ func TestMustNewPromptTemplate_Valid(t *testing.T) {
 }
 
 func TestBuildSystemPrompt_InjectsToolCategories(t *testing.T) {
-	out, err := BuildSystemPrompt("- tool:filesystem\n- tool:shell")
+	out, err := BuildSystemPrompt("- tool:fs-read\n- tool:shell")
 	require.NoError(t, err)
 
 	assert.Contains(t, out, "You are Nagare")
-	assert.Contains(t, out, "tool:filesystem")
+	assert.Contains(t, out, "tool:fs-read")
 	assert.Contains(t, out, "tool:shell")
 	// PluginPrompts is always empty in the current implementation.
 	assert.NotContains(t, out, "{{.PluginPrompts}}")
