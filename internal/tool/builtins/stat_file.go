@@ -55,5 +55,5 @@ var StatFileTool = DefineTool(
 			Exists:     true,
 		}, nil
 	},
-	[]base.ToolCategory{base.FileSystem},
+	[]base.ToolCategory{base.FsRead},
 )

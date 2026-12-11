@@ -37,5 +37,5 @@ var TrashTool = DefineTool(
 
 		return TrashOutput{Path: input.Path, Target: target}, nil
 	},
-	[]base.ToolCategory{base.FileSystem},
+	[]base.ToolCategory{base.FsOrganize},
 )
