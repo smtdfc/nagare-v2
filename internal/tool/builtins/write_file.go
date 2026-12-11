@@ -39,5 +39,5 @@ var WriteFileTool = DefineTool(
 
 		return WriteFileOutput{Path: input.Path, Bytes: len(data)}, nil
 	},
-	[]base.ToolCategory{base.FileSystem},
+	[]base.ToolCategory{base.FsWrite},
 )
