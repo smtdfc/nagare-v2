@@ -45,5 +45,5 @@ var ListDirectoryTool = DefineTool(
 		}
 		return output, nil
 	},
-	[]base.ToolCategory{base.FileSystem},
+	[]base.ToolCategory{base.FsRead},
 )

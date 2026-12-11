@@ -40,5 +40,5 @@ var MoveFileTool = DefineTool(
 
 		return MoveFileOutput{Source: input.Source, Destination: input.Destination}, nil
 	},
-	[]base.ToolCategory{base.FileSystem},
+	[]base.ToolCategory{base.FsOrganize},
 )

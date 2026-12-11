@@ -72,5 +72,5 @@ var HashTool = DefineTool(
 		}
 		return HashOutput{Algorithm: string(algorithm), Hex: hexDigest, Source: path, Bytes: size}, nil
 	},
-	[]base.ToolCategory{base.FileSystem},
+	[]base.ToolCategory{base.FsRead},
 )
