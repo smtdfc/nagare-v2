@@ -59,7 +59,7 @@ func TestFindToolsByCategories_ReturnsRoutingTools(t *testing.T) {
 	require.NotNil(t, tool)
 
 	// filesystem is a routing category (read_file etc. are routingRequired).
-	data, _ := json.Marshal(map[string]any{"categories": []string{"tool:filesystem"}})
+	data, _ := json.Marshal(map[string]any{"categories": []string{"tool:fs-read"}})
 	out, err := tool.Execute(context.Background(), string(data))
 	require.NoError(t, err)
 
@@ -70,7 +70,7 @@ func TestFindToolsByCategories_ReturnsRoutingTools(t *testing.T) {
 	for _, m := range result.Tools {
 		names[m.Name] = true
 	}
-	assert.True(t, names["read_file"], "read_file must be discoverable under tool:filesystem")
+	assert.True(t, names["read_file"], "read_file must be discoverable under tool:fs-read")
 }
 
 func TestFindToolsByCategories_NoMatch(t *testing.T) {
@@ -85,7 +85,7 @@ func TestFindToolsByCategories_NoMatch(t *testing.T) {
 }
 
 func TestParseToolSearchResult(t *testing.T) {
-	payload := `{"tools":[{"name":"read_file","description":"d","categories":["tool:filesystem"]}]}`
+	payload := `{"tools":[{"name":"read_file","description":"d","categories":["tool:fs-read"]}]}`
 	names := ParseToolSearchResult(payload)
 	require.Len(t, names, 1)
 	assert.Equal(t, "read_file", names[0])

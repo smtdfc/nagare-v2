@@ -11,7 +11,7 @@ import (
 const FindToolsName = "find_tool_by_categories"
 
 type ToolSearchInput struct {
-	Categories []string `json:"categories" jsonschema_description:"Tool categories to look up, for example tool:filesystem / tool:shell / tool:network / tool:environment / tool:process / tool:power / tool:audio / tool:browser / tool:weather"`
+	Categories []string `json:"categories" jsonschema_description:"Tool categories to look up, for example tool:fs-read / tool:fs-write / tool:fs-organize / tool:display / tool:shell / tool:network / tool:environment / tool:process / tool:power / tool:audio / tool:browser / tool:weather"`
 }
 
 type ToolSearchMatch struct {
